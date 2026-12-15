@@ -39,6 +39,16 @@ class Screening(unittest.TestCase):
             self.obj["notes"][0]=dict(frame=n,note=t)
             with self.assertRaises(ValueError):self.check()
 
+    def test_filter_depth(self):
+        expr=screening.selector(list(range(360)))
+        self.assertEqual(expr.count('eq('),360)
+        depth=peak=0
+        for c in expr:
+            depth+=(c=='(')-(c==')')
+            peak=max(peak,depth)
+        self.assertEqual(depth,0)
+        self.assertLessEqual(peak,10)
+
     def test_sampling_retains_boundaries(self):
         span=dict(longest_inclusive=[[2,8],[500,620]])
         scan=dict(exact_holds=span,near_static=span)

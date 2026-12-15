@@ -55,6 +55,14 @@ def choose(count, scan):
     return sorted(keep | {round((count-1)*i/(slots+1)) for i in range(1,slots+1)})
 
 
+def selector(ids):
+    # A linear sum of 360 predicates exceeds FFmpeg's expression depth on Windows.
+    if len(ids)==1:
+        return f"eq(n\\,{ids[0]})"
+    mid=len(ids)//2
+    return f"({selector(ids[:mid])}+{selector(ids[mid:])})"
+
+
 def build(report, movie, out):
     import proof
     r=read(report)
@@ -74,11 +82,20 @@ def build(report, movie, out):
     shots=[]
     with tempfile.TemporaryDirectory() as temp:
         # One decode even for longer projects. Limit the longer edge for portrait cuts.
-        use="select="+"+".join(f"eq(n\\,{n})" for n in ids)+"," if len(ids)<count else ""
+        use="select="+selector(ids)+"," if len(ids)<count else ""
         scale="scale=w='min(960,iw)':h='min(800,ih)':force_original_aspect_ratio=decrease:flags=lanczos"
         # Stay under Windows CreateProcess limits by supplying the expression directly.
-        proof.ff(src,"-map","0:v:0","-vf",use+scale,"-fps_mode","passthrough",
-                 "-q:v", "4","-threads","2","-start_number","0", Path(temp)/"%05d.jpg")
+        def extract(expr, start):
+            proof.ff(src,"-map","0:v:0","-vf",expr+scale,"-fps_mode","passthrough",
+                     "-q:v", "4","-threads","2","-start_number",str(start), Path(temp)/"%05d.jpg")
+        try:
+            extract(use,0)
+        except ValueError:
+            if not use or next(Path(temp).glob("*.jpg"),None):
+                raise
+            # Older FFmpeg builds restrict the total size of an expression.
+            for start in range(0,len(ids),40):
+                extract("select="+selector(ids[start:start+40])+",",start)
         images=sorted(Path(temp).glob("*.jpg"))
         need(len(images)==len(ids),"Frame extraction incomplete")
         for image in images:

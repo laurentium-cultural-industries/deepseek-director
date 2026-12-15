@@ -12,3 +12,5 @@ dist/
 target/
 *.mp4
 *.sqlite*
+
+studies/folio/outputs/
