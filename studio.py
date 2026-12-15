@@ -83,7 +83,11 @@ def configure():
     import shutil
     plugin=STATE/"director-plugin"
     shutil.copytree(HERE/"plugin",plugin,dirs_exist_ok=True)
-    (plugin/".mcp.json").write_text(outputs["director.mcp.json"],encoding="utf8")
+    # Only an explicit plugin host receives the worker port. Keep the native model prefix stable.
+    worker={"command":sys.executable, "args":["-B",str(HERE/"agent.py"),"serve"],
+            "env":{"DIRECTOR_STATE":str(STATE)}}
+    config={"mcpServers":dict(rows,director_local=worker)}
+    (plugin/".mcp.json").write_text(json.dumps(config,indent=2),encoding="utf8")
     return {"files":[str(STATE/p) for p in outputs],"mcp":sorted(rows),"plugin":str(plugin)}
 
 def main():

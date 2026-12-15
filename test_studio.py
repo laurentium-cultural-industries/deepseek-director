@@ -85,7 +85,12 @@ class StudioTests(unittest.TestCase):
             result=studio.configure()
             plugin=Path(result["plugin"])
             self.assertIn("lci-director",read(plugin/".mcp.json")["mcpServers"])
-            self.assertEqual(len(list(plugin.glob("skills/*/SKILL.md"))),3)
+            self.assertEqual({p.parent.name for p in plugin.glob("skills/*/SKILL.md")},
+                             {"director-studio","eve-composition","film-reverse","director-worker"})
+            port=read(plugin/".mcp.json")["mcpServers"]["director_local"]
+            self.assertEqual(port["args"],["-B",str(studio.HERE/"agent.py"),"serve"])
+            self.assertEqual(port["env"],{"DIRECTOR_STATE":str(self.p)})
+            self.assertNotIn("director_local",read(self.p/"director.mcp.json")["mcpServers"])
             self.assertNotIn("DEEPSEEK_API_KEY",(plugin/".mcp.json").read_text())
 
     def test_community(self):
