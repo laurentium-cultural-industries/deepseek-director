@@ -1,5 +1,7 @@
 """Promote a Director lesson after one separate, accepted job. Local data only."""
 import argparse
+import hashlib
+import tempfile
 import json
 import os
 import re
@@ -164,10 +166,15 @@ def approve(key, holdout, reviewer, note, checked_exception=False):
     need(len(docs) == 1, "Holdout failed first review. Rework this candidate before promotion")
     need(not any(read(p).get("holdout") == holdout for p in changes), "Use a new holdout")
     need(mark == _run_mark(run) and not (target / "start.lock").exists(), "Holdout changed during approval")
-    return _record(folder, changes, "approve", reviewer, note, holdout=holdout,
+    result = _record(folder, changes, "approve", reviewer, note, holdout=holdout,
                    engine=j["engine"], run_mark=mark,
                    evidence=digest(docs[-1]), exception_checked=True,
                    manifest=digest(folder / "manifest.json"), skill=digest(folder / "SKILL.md"))
+    try:
+        index(refresh=False)
+    except (OSError, ValueError, RecursionError):
+        pass  # The authoritative approval succeeded. Indexing is optional.
+    return result
 
 
 def rollback(key, reviewer, note):
@@ -177,37 +184,114 @@ def rollback(key, reviewer, note):
     return _record(folder, changes, "rollback", reviewer, note, previous=digest(changes[-1]))
 
 
+_INDEX = ".term-index-v1.json"
+_BAD = (ValueError, OSError, TypeError, KeyError, AttributeError, RecursionError)
+
+
+def _terms(text):
+    # Fingerprints reduce duplication of project text. They are not encryption.
+    return sorted({hashlib.sha256(t.encode()).hexdigest()[:16] for t in _tokenize(text)})
+
+
+def _load_index(vault):
+    try:
+        data = read(vault / _INDEX)
+        if isinstance(data, dict):
+            return data
+    except _BAD:
+        pass
+    return {}
+
+
+def _entries(vault, *, refresh=False):
+    """Stream discovery hints. One manifest stat per directory, no gate or transcript reads."""
+    cached = {} if refresh else _load_index(vault)
+    for folder in vault.glob("lesson-*"):
+        if not re.fullmatch("lesson-[0-9a-f]{20}",folder.name):
+            continue
+        try:
+            path = folder / "manifest.json"
+            stat = path.stat()
+            mark = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino]
+            hint = cached.get(folder.name)
+            if not (isinstance(hint, dict) and hint.get("mark")==mark
+                    and isinstance(hint.get("lane"), str)
+                    and all(isinstance(hint.get(k), list) for k in ("rule","extra"))):
+                data = read(path)
+                hint = dict(mark=mark, lane=data["lane"], rule=_terms(data["rule"]),
+                            extra=_terms(data["keywords"]))
+            yield folder, hint
+        except _BAD:
+            continue
+
+
+def index(*, base=None, refresh=True):
+    """Refresh the optional lookup hints. No rule text, verdicts or approvals stored."""
+    vault = (Path(base) if base is not None else _base()) / ".learning"
+    entries = {folder.name: hint for folder,hint in _entries(vault,refresh=refresh)}
+    if vault.is_dir():
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=vault, mode="w", encoding="utf8",
+                                             delete=False) as out:
+                tmp = Path(out.name)
+                json.dump(entries, out, separators=(",",":"))
+            os.replace(tmp, vault / _INDEX)
+        finally:
+            if tmp:
+                tmp.unlink(missing_ok=True)
+    return {"indexed": len(entries)}
+
+
 def recall(query: str, lane: str, limit: int = 3, *, base=None) -> list[dict]:
     """Only approved, relevant same-lane rules. No raw feedback, logs or user content."""
+    return _recall(query, lane, limit, base=base, direct=False)
+
+
+def _recall(query, lane, limit, *, base, direct):
     query_terms = _tokenize(query[:4000])
-    matches = []
     if not query_terms or limit <= 0:
         return []
+    wanted = set(_terms(query[:4000]))
+    actual = set(query_terms)
+    matches = []
     root = Path(base) if base is not None else _base()
-    for folder in (root / ".learning").glob("lesson-*"):
+    for folder, hint in _entries(root / ".learning"):
         try:
+            if hint["lane"] != lane or (wanted.isdisjoint(hint["rule"]) and
+                                        (direct or wanted.isdisjoint(hint["extra"]))):
+                continue
             changes = _history(folder)
             if not changes:
                 continue
             last = read(changes[-1])
-            if (last.get("decision") != "approve" or last.get("exception_checked") is not True
-                    or digest(folder / "manifest.json") != last["manifest"]
-                    or digest(folder / "SKILL.md") != last["skill"]):
+            if last.get("decision") != "approve" or last.get("exception_checked") is not True:
                 continue
-            data = read(folder / "manifest.json")
-            if data["lane"] != lane or data["id"] != folder.name or not _holdout_intact(root, last):
+            # Re-open every candidate. Hash the exact bytes parsed, never rely on cached
+            # text or a prior verdict, and recheck decision ordering before returning.
+            raw = (folder / "manifest.json").read_bytes()
+            if hashlib.sha256(raw).hexdigest() != last["manifest"]:
+                continue
+            data = json.loads(raw.decode("utf-8-sig"))
+            if data["lane"] != lane or data["id"] != folder.name:
+                continue
+            tokens = _tokenize(data["rule"] + " " + data["keywords"])
+            if actual.isdisjoint(_tokenize(data["rule"]) if direct else tokens):
+                continue
+            if (digest(folder / "SKILL.md") != last["skill"] or not _holdout_intact(root, last)
+                    or _history(folder) != changes or not isinstance(last["at"],str)):
                 continue
             row = {k: data[k] for k in ("id", "lane", "source", "rule", "counterexample")}
             row.update(holdout=last["holdout"], skill=str(folder / "SKILL.md"))
-            tokens = _tokenize(data["rule"] + " " + data["keywords"])
             entry = CatalogEntry(data["id"], data["rule"], row, "other", lane, tokens)
             matches.append((last["at"], folder.name, entry))
-        except (ValueError, OSError, TypeError, KeyError, AttributeError):
+        except _BAD:
             continue  # Unreadable records are never injected.
     best = {}
     for _, _, entry in sorted(matches, reverse=True):
         best.setdefault(entry.description.casefold(), entry)
     catalog = list(best.values())
+    # BM25 scores use the live same-lane candidates, not off-topic documents.
     stats = _corpus_stats(catalog)
     # Full job prose usually contains terms unseen in any lesson.
     known = " ".join(dict.fromkeys(q for q in query_terms if q in stats[2]))
@@ -218,6 +302,7 @@ def recall(query: str, lane: str, limit: int = 3, *, base=None) -> list[dict]:
 def main():
     sub = argparse.ArgumentParser(description=__doc__)
     actions = sub.add_subparsers(dest="action", required=True)
+    actions.add_parser("index")
     actions.add_parser("stage").add_argument("candidate", type=Path)
     for verb in ("approve", "rollback"):
         p = actions.add_parser(verb)
@@ -232,7 +317,7 @@ def main():
     p.add_argument("query")
     p.add_argument("--limit", type=int, default=3)
     args = vars(sub.parse_args())
-    function = {"stage":stage, "approve":approve, "recall":recall, "rollback":rollback}[args.pop("action")]
+    function = {"index":index, "stage":stage, "approve":approve, "recall":recall, "rollback":rollback}[args.pop("action")]
     print(json.dumps(function(**args), ensure_ascii=False, indent=2))
 
 

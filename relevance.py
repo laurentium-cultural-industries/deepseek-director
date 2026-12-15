@@ -30,7 +30,8 @@ def select(query, lane, *, base, limit=2):
     terms = _terms(query[:4000]) if limit > 0 else set()
     if not terms:
         return []
-    rows = learn.recall(" ".join(sorted(terms)), lane, limit=5, base=base)
+    # Discard keyword-only matches before they can crowd direct hits out of the shortlist.
+    rows = learn._recall(" ".join(sorted(terms)), lane, 5, base=base, direct=True)
     ranked, polarity = [], {}
     for row in rows:
         key, rule, exception = (row.get(k) for k in ("id", "rule", "counterexample"))
