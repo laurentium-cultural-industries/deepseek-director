@@ -11,9 +11,10 @@ import time
 from fractions import Fraction
 from datetime import datetime, timezone
 from pathlib import Path
+from statistics import median
 from tempfile import TemporaryDirectory
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 SHAPES = {"wide": (1920, 1080), "tall": (1080, 1920), "square": (1080, 1080)}
 # motion-foundry/knowledge/wiki/vault/wiki/demo-04-v2.md
@@ -102,26 +103,110 @@ def sample_ids(preset, count):
     return sorted(n for n in ids if 0 <= n < count), groups
 
 
-def sheets(src, out, preset, times):
+def rgb_motion(src, out, count):
+    """Return consecutive RGB errors and the wrap error, keeping only three images in RAM."""
+    size = (64, 36)
+    stride = math.prod(size) * 3
+
+    def delta(a, b):
+        return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+
+    with TemporaryDirectory(dir=out) as tmp:
+        raw = Path(tmp) / "motion.rgb"
+        ff(src, "-map", "0:v:0", "-vf", "scale=64:36:flags=area", "-pix_fmt", "rgb24",
+           "-fps_mode", "passthrough", "-f", "rawvideo", raw)
+        if raw.stat().st_size != count * stride:
+            raise ValueError("continuity frame count differs from decoder")
+        with raw.open("rb") as f:
+            first = previous = Image.frombytes("RGB", size, f.read(stride))
+            errors = []
+            for _ in range(1, count):
+                current = Image.frombytes("RGB", size, f.read(stride))
+                errors.append(delta(previous, current))
+                previous = current
+            return errors, delta(previous, first)
+
+
+def hold_range(value):
+    first, separator, last = value.partition("-")
+    if not separator or not first.isdecimal() or not last.isdecimal() or int(first) >= int(last):
+        raise argparse.ArgumentTypeError("use zero-based inclusive START-END, with START < END")
+    return [int(first), int(last)]
+
+
+def continuity(base, errors, wrap, allowed=(), max_hold=None, loop=False):
+    """Transition i joins frames i and i+1. Suppress only transitions inside a planned hold."""
+    count = len(base)
+    if not count or len(errors) != count - 1:
+        raise ValueError("incomplete continuity measurements")
+    if any(not 0 <= start < end < count for start, end in allowed):
+        raise ValueError("planned hold outside decoded frames")
+    exact = [base[i] == base[i+1] for i in range(count-1)]
+    quiet_limit, min_frames = 0.25, 6
+    quiet = [v <= quiet_limit for v in errors]
+    for start, end in allowed:
+        exact[start:end] = quiet[start:end] = [False] * (end - start)
+
+    def spans(flags, minimum):
+        start = 0
+        for i in range(count):
+            if i == count - 1 or not flags[i]:
+                if i - start + 1 >= minimum:
+                    yield [start, i]
+                start = i + 1
+
+    def summary(ranges):
+        return dict(count=len(ranges), longest_inclusive=sorted(ranges, key=lambda r:r[0]-r[1])[:8])
+
+    holds = list(spans(exact, 2))
+    slow = [[a, b] for a, b in spans(quiet, min_frames) if not all(exact[a:b])]
+    exceeding = None if max_hold is None else sum(b-a+1 > max_hold for a, b in holds)
+    # Sample up to eight transitions at each end without weighting short clips twice.
+    edges = errors[:8] + errors[max(8, len(errors)-8):]
+    typical = median(edges) if count >= 3 else None
+    limit = max(1., 4 * typical) if typical is not None else None
+    seam = dict(from_frame=count-1, to_frame=0, rgb_mae=round(wrap, 6),
+                edge_median=None if typical is None else round(typical, 6),
+                limit_mae=None if limit is None else round(limit, 6),
+                outlier=None if limit is None else wrap > limit)
+    return dict(allowed_holds_inclusive=list(allowed), max_hold_frames=max_hold, require_loop=loop,
+                exact_holds=dict(**summary(holds), exceeding_limit=exceeding),
+                near_static=dict(**summary(slow), limit_mae=quiet_limit, min_frames=min_frames),
+                seam=seam)
+
+
+def sheets(src, out, preset, times, motion=None):
     ids, groups = sample_ids(preset, len(times))
+    extra = {}
+    if motion:
+        count = len(times)
+        extra["seam"] = [i % count for i in (-2, -1, 0, 1)]
+        # Keep these stills separate from the ordinary scene sheets.
+        picks = [n for kind in ("exact_holds", "near_static")
+                 for a,b in motion[kind]["longest_inclusive"][:2]
+                 for n in (a-1, a, b, b+1) if 0 <= n < count]
+        if picks:
+            extra["continuity"] = list(dict.fromkeys(picks))
+    capture = sorted(set(ids).union(*extra.values()))
     phone = out / "phone"
     phone.mkdir()
     with TemporaryDirectory(dir=out) as tmp:
         # Keep expressions short enough for Windows FFmpeg filter parsers.
-        for start in range(0, len(ids), 40):
-            subset = ids[start:start+40]
+        for start in range(0, len(capture), 40):
+            subset = capture[start:start+40]
             selector = "+".join(f"eq(n\\,{i})" for i in subset)
             ff(src, "-map", "0:v:0", "-vf", f"select={selector},scale=390:-1:flags=lanczos",
                "-fps_mode", "passthrough", "-start_number", start, "-frames:v", len(subset),
                Path(tmp) / "%05d.png")
         images = sorted(Path(tmp).glob("*.png"))
-        if len(images) != len(ids):
+        if len(images) != len(capture):
             raise ValueError("incomplete still extraction")
-        for n, image in zip(ids, images):
+        for n, image in zip(capture, images):
             image.rename(phone / f"f{n:04d}.png")
     overall = sorted({round((len(times)-1)*k/15) for k in range(16)})
     sets = {"overview": overall}
     sets.update({k: [n for n in ids if start <= n < stop] for k,(start,stop) in groups.items()})
+    sets.update(extra)
     with Image.open(phone / f"f{ids[0]:04d}.png") as first:
         width = 312
         height = round(width * first.height / first.width)
@@ -235,7 +320,25 @@ def inspect(a, r):
             fail("presentation timestamps differ")
         if digest(other) != sha:
             fail("comparison changed during inspection")
-    r["sheets"] = sheets(src, a.out, a.preset, times)
+    if a.continuity or a.loop or a.max_hold_frames is not None or a.allow_hold:
+        allowed = list(a.allow_hold)
+        if a.preset == "one-turn" and len(base) >= 2700 and [2640, 2699] not in allowed:
+            allowed.append([2640, 2699])
+        errors, wrap = rgb_motion(src, a.out, len(base))
+        motion = r["continuity"] = continuity(base, errors, wrap, allowed, a.max_hold_frames, a.loop)
+        holds = motion["exact_holds"]
+        if holds["exceeding_limit"]:
+            a1, b1 = holds["longest_inclusive"][0]
+            fail(f"{holds['exceeding_limit']} exact hold(s) over {a.max_hold_frames} frames, longest {a1}-{b1}")
+        if a.loop:
+            seam = motion["seam"]
+            if seam["outlier"] is None:
+                fail("loop check needs at least three frames")
+            elif seam["outlier"]:
+                fail(f"loop jump {seam['from_frame']}-0, RGB MAE {seam['rgb_mae']} exceeds {seam['limit_mae']}")
+            elif len(set(base)) == 1:
+                fail("loop check found only one unique decoded frame")
+    r["sheets"] = sheets(src, a.out, a.preset, times, r.get("continuity"))
     if digest(src) != r["source_sha256"]:
         fail("source changed during inspection")
 
@@ -247,7 +350,17 @@ def main(argv=None):
     p.add_argument("--preset", choices=list(PLANS), required=True)
     p.add_argument("--cut", choices=list(SHAPES))
     p.add_argument("--compare", type=Path)
+    p.add_argument("--continuity", action="store_true", help="report holds, near-static runs and the loop seam")
+    p.add_argument("--loop", action="store_true", help="require motion and a plausible wrap, enables continuity")
+    p.add_argument("--max-hold-frames", type=int, metavar="N",
+                   help="fail on more than N identical frames in a row, enables continuity")
+    p.add_argument("--allow-hold", type=hold_range, action="append", default=[], metavar="START-END",
+                   help="ignore a planned inclusive frame range, repeatable, enables continuity")
     a = p.parse_args(argv)
+    if a.max_hold_frames is not None and a.max_hold_frames < 1:
+        p.error("--max-hold-frames requires a positive frame count")
+    if len(a.allow_hold) > 16:
+        p.error("use at most 16 planned hold ranges")
     if a.preset != "free" and a.cut is None:
         a.cut = "wide"
     start = time.monotonic()

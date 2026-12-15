@@ -63,6 +63,9 @@ def _stamp(path):
 
 def summary(run: Path) -> dict:
     run = Path(run)
+    if run.name=="handoff" and (run.parent/"job.json").is_file():
+        from handoff import summary as worker_summary
+        return worker_summary(run)
     status, log, meta, result = (run / n for n in
         ("status", "events.jsonl", "meta.json", "result.md"))
     tracked = (status, log, meta, result, run / "requests", run / "responses")
@@ -91,6 +94,8 @@ def summary(run: Path) -> dict:
     except (OSError, UnicodeError):
         reasons.append("Missing or unreadable result.md.")
 
+    exchange = hashlib.sha256()
+    relay_count = 0
     try:
         requests = run / "requests"
         responses = run / "responses"
@@ -100,12 +105,20 @@ def summary(run: Path) -> dict:
             if path.suffix != ".json":
                 continue
             try:
-                request = _decode(path.read_text(encoding="utf-8-sig"))
+                request_raw = path.read_bytes()
+                request = _decode(request_raw.decode("utf-8-sig"))
                 if not isinstance(request, dict) or not request:
                     _invalid()
-                response = _decode((responses / path.name).read_text(encoding="utf-8-sig"))
-                if response is None or response == "" or response == {}:
+                response_raw = (responses / path.name).read_bytes()
+                response = _decode(response_raw.decode("utf-8-sig"))
+                if not isinstance(response, dict) or not response:
                     _invalid()
+                if request.get("kind") == "approval" and response.get("answer") not in ("yes", "no"):
+                    _invalid()
+                # Bind the actual pair without returning connector arguments or results.
+                for payload in (os.fsencode(path.name), request_raw, response_raw):
+                    exchange.update(hashlib.sha256(payload).digest())
+                relay_count += 1
             except (OSError, ValueError, RecursionError):
                 pending.append(path.stem)
     except OSError:
@@ -263,6 +276,7 @@ def summary(run: Path) -> dict:
     if not reasons:
         advice.append("Open the artifact or diff and check independent gate receipts before acceptance.")
     return dict(eligible=not reasons, session=session, state=state, pending=pending,
+                relay_sha256=exchange.hexdigest() if relay_count else None,
                 context=_context(latest_input, advice, metadata.get("focused") is True),
                 reasons=reasons, advice=advice, cycles=cycles, usage=usage,
                 inspection_steps=inspection_steps,

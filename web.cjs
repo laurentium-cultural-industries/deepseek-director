@@ -71,7 +71,7 @@ function measure() {
     missingImages:Array.from(document.images).filter(i=>i.complete && !i.naturalWidth && visible(i)).length,
     textChecks:stats};
 }
-async function inspect(browser, width, theme) {
+async function inspect(browser, width, theme, targetURL) {
   const id=width+'-'+theme, height=width===390?844:900, row={id,width,height,theme,errors:[]};
   report.checks.push(row);
   const ctx=await browser.newContext({viewport:{width,height},colorScheme:theme,reducedMotion:'no-preference',
@@ -80,22 +80,27 @@ async function inspect(browser, width, theme) {
     const page=await ctx.newPage();
     page.setDefaultTimeout(6500);
     const error = msg => { if(row.errors.length<8) row.errors.push(clean(msg)); };
-    page.on('pageerror',e=>error(e.message));
-    page.on('console',m=>{if(m.type()==='error')error(m.text());});
+    page.on('pageerror',()=>error('Unhandled page error'));
+    page.on('console',m=>{if(m.type()==='error')error('Browser console error');});
     page.on('dialog',d=>{error('Unexpected dialog');d.dismiss().catch(()=>{});});
     page.on('response',r=>{if(r.status()>=400)error('HTTP '+r.status()+' '+r.request().resourceType());});
     page.on('requestfailed',r=>{if(r.failure()?.errorText!=='net::ERR_ABORTED')error('Request failed '+r.resourceType());});
     await ctx.route('**/*',route=>['GET','HEAD','OPTIONS'].includes(route.request().method()) ?
       route.continue() : route.abort());
     if(ctx.routeWebSocket) await ctx.routeWebSocket('**/*',ws=>ws.close());
-    const res=await page.goto(report.url,{waitUntil:'domcontentloaded',timeout:16000});
+    const res=await page.goto(targetURL.href,{waitUntil:'domcontentloaded',timeout:16000});
     row.status=res?.status()??null;
-    const landed=new URL(page.url()); row.landed=landed.origin+landed.pathname;
     if(!res?.ok())fail(id+' failed navigation status '+row.status);
-    if(landed.origin!==new URL(report.url).origin)fail(id+' unexpected origin');
     await page.evaluate(()=>Promise.race([document.fonts.ready.then(()=>true),new Promise(r=>setTimeout(()=>r(false),4000))]))
       .then(ready=>{if(!ready)fail(id+' font readiness timeout');});
     await page.waitForTimeout(600);
+    // Compare the entire route after client-side navigation. Keep URL parameters
+    // and unexpected redirect targets out of the diagnostic report.
+    if(page.url()!==targetURL.href)fail(id+' unexpected route');
+    else {
+      row.landed=report.url;
+      if(report.routeSha256)row.routeSha256=report.routeSha256;
+    }
     Object.assign(row,await page.evaluate(measure));
     if(row.auth)fail(id+' possible authentication barrier');
     if(row.empty)fail(id+' empty document');
@@ -138,7 +143,8 @@ async function inspect(browser, width, theme) {
 (async()=>{
   const url=new URL(args[0]);
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Use an HTTP(S) page without credentials');
-  report.url=url.href;
+  report.url=url.origin+url.pathname;
+  if(url.href!==report.url)report.routeSha256=sha(args[0]);
   for(let i=1;i<args.length;i+=2){
     const k=args[i];
     if(!['--out','--selector','--playwright'].includes(k) || !args[i+1] || Object.hasOwn(options,k.slice(2)))throw Error('Invalid argument '+k);
@@ -154,7 +160,9 @@ async function inspect(browser, width, theme) {
   try{
     report.browser=browser.version();
     for(const width of widths)for(const theme of themes){
-      try{await inspect(browser,width,theme);}catch(e){fail(width+'-'+theme+' '+e.message);}
+      try{await inspect(browser,width,theme,url);}catch(e){
+        fail(width+'-'+theme+' '+(report.routeSha256?'Page inspection failed':e.message));
+      }
       save();
       if(report.checks.at(-1)?.auth){fail('Stopped at login barrier');return;}
     }

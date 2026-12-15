@@ -13,6 +13,9 @@ class RelevanceTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
         self.n = 0
+        self.review=self.base/"private-holdout"/"reviews"/"1.json"
+        self.review.parent.mkdir(parents=True)
+        write(self.review, dict(decision="accept", opened=True))
 
     def add(self, rule, exception="Unless explicitly requested", *, checked=True):
         self.n += 1
@@ -24,7 +27,7 @@ class RelevanceTests(unittest.TestCase):
         (folder / "SKILL.md").write_text("private-details")
         write(folder / "change-00000001.json",
               dict(decision="approve", exception_checked=checked, at="2026-12-15",
-                   holdout="private-holdout", skill=digest(folder / "SKILL.md"),
+                   holdout="private-holdout", evidence=digest(self.review), skill=digest(folder / "SKILL.md"),
                    manifest=digest(folder / "manifest.json")))
         return folder
 

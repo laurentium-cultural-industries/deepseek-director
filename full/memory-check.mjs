@@ -16,12 +16,15 @@ try{
  const counterexample='Let the aperture move during a continuous pan.'
  const manifest=JSON.stringify({id,lane:'motion',source:'private-fixture',rule,counterexample,keywords:'rotating aperture'})
  const skill='# Synthetic aperture fixture'
+ const review=JSON.stringify({decision:'accept',opened:true})
+ await mkdir(join(state,'fixture','reviews'),{recursive:true})
+ await writeFile(join(state,'fixture','reviews','1.json'),review)
  await mkdir(path,{recursive:true})
  await writeFile(join(path,'manifest.json'),manifest)
  await writeFile(join(path,'SKILL.md'),skill)
  await writeFile(join(path,'change-00000001.json'),JSON.stringify({
   at:new Date().toISOString(),decision:'approve',exception_checked:true,holdout:'fixture',
-  manifest:hash(manifest),skill:hash(skill)
+  manifest:hash(manifest),skill:hash(skill),evidence:hash(review)
  }))
  host=await serve({state,baseUrl:null})
  const {origin,hash:fragment}=new URL(host.url)

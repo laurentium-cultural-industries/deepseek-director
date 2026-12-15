@@ -15,20 +15,22 @@ def checksum(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 def prepare(a,j):
-    if j['engine']!='native' or j['attached'] or j['selfmod'] or a.visual_scope or a.behaviour_scope or a.eve or a.cue or a.find:
-        raise ValueError('Focus is for new native single-file work, without team scopes, templates or catalogue search')
+    if j['engine'] not in ('native','handoff') or j['attached'] or j['selfmod'] or a.visual_scope or a.behaviour_scope or a.eve or a.cue or a.find:
+        raise ValueError('Focus is for new native or handoff single-file work, without team scopes, templates or catalogue search')
     path=target(j['cwd'],a.focus)
     j.update(focus=a.focus, bind_focus=True, original=checksum(path), team_plan=[], matches=[])
     return '\n'.join(filter(None,[j['task'],j['cause'],j['context']]))
 
-def prompt(j,run,task):
+def prompt(j,run,task,*,resuming=False):
     path=target(j['cwd'],j['focus'])
     action='Read the target, then edit it' if path.exists() else 'Create it now using the native write tool'
+    contract=(f"Apply the correction above to the existing assignment. If needed, recover the contract from {run.parent / 'brief.md'}."
+              if resuming else "The complete brief is above.")
     return f"""One focused assignment. You are the sole designer and implementer.
 The only project file you own is {path}. {action}.
 {task}
 
-The complete brief is above. Read {run / 'STEER.md'} for any supervisor correction, then write the project file. Use native file tools only. No shell, installations, delegation, parent-folder searches or external actions. The supervisor will run all tests and render the result separately.
+{contract} Read {run / 'STEER.md'} for any supervisor correction, then write the project file. Use native file tools only. No shell, installations, delegation, parent-folder searches or external actions. The supervisor will run all tests and render the result separately.
 After saving, write {run / 'result.md'} with the filename, your design choice and any limitation. State that gates await supervisor review. Then end the turn."""
 
 def changed(j):

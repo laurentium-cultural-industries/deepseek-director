@@ -64,7 +64,7 @@ def _snapshot(run, cache):
 
 
 def _sample(folder, job, dispatch, stall_seconds, cache):
-    run = folder / "native"
+    run = folder / job["engine"]
     lock = folder / "start.lock"
     row = {"job": job["id"]}
     running = False
@@ -79,7 +79,7 @@ def _sample(folder, job, dispatch, stall_seconds, cache):
         if stamp and time.time() - stamp[1]/1e9 >= stall_seconds:
             row.update(action="inspect_progress", issue="startup_stalled")
     else:
-        data = _snapshot(run, cache)
+        data = summary(run) if job["engine"]=="handoff" else _snapshot(run, cache)
         state = data["state"]
         if state not in {"running", "queued", "stopped", "done", "failed"}:
             return dict(row, state="unknown", action="investigate", issue="invalid_status")
@@ -110,7 +110,7 @@ def _sample(folder, job, dispatch, stall_seconds, cache):
                 row["idle_seconds"] = max(0, int(time.time() - stamp[1]/1e9))
                 if row["action"] == "wait" and row["idle_seconds"] >= stall_seconds:
                     row.update(action="inspect_progress", issue="idle")
-    if running:
+    if running and job["engine"]!="handoff":
         if not lock.is_file():
             return dict(row, action="investigate", issue="missing_controller_lock")
         alive = _alive(read(lock).get("pid"))

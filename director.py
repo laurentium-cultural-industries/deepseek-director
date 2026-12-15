@@ -6,7 +6,7 @@ import catalog
 from direction import HERE, LANES, PROJECTS, brief, foundry
 from library_index import search
 from receipts import boundary, digest, gate, need, norm, read, sign, stamp, write
-from receipts import checked_gate, check_review
+from receipts import checked_gate, check_review, require_repair
 from telemetry import summary
 
 BASE = Path(os.getenv("DIRECTOR_STATE",HERE/".state")).resolve()
@@ -26,7 +26,7 @@ def mdl(*args):
     subprocess.run([str(MDL),*map(str,args)],check=True)
 
 def run_dir(folder,j):
-    return RUNS/j["id"] if j["engine"]=="mdl" else folder/"native"
+    return RUNS/j["id"] if j["engine"]=="mdl" else folder/j["engine"]
 
 def init(a,folder):
     need(not folder.exists(),"ID already prepared. Use status, steer or resume.")
@@ -65,9 +65,16 @@ def init(a,folder):
            repeat=a.repeat or preset=="demo04",foundry=str(root) if root else None,
            matches=search(root,a.find or a.task,6) if root and (a.find or cuts) else [])
     j["auto_memory"]=not a.no_memory
+    if engine=="handoff":
+        need(a.worker and a.focus,"A handoff needs --worker NAME and --focus FILE")
+        j["worker"]=a.worker
+    else:
+        need(not a.worker,"--worker only applies to handoffs")
     if a.focus:
         from focus import prepare
         text=prepare(a,j)
+        if engine=="handoff":
+            text=f"Worker {j['worker']}. Edit only {j['focus']} in {cwd}. Read the current STEER.md before editing. Leave all gates and acceptance to the supervisor.\n\n"+text
         return save_brief(folder,j,text)
     j["studio"]=catalog.resolve(a.lane,a.task+" "+a.cause,a.workflow)
     j["eve"]=a.eve or j["studio"]["eve_default"]
@@ -112,6 +119,9 @@ def save_brief(folder,j,text):
 def cmd_start(folder,j,run):
     need(not j["attached"] and not run.exists(),"Existing job. Use steer or resume.")
     need(digest(folder/"brief.md")==j["brief_hash"],"Brief changed since preparation")
+    if j["engine"]=="handoff":
+        import handoff
+        return emit(handoff.begin(folder,j,run))
     if j["engine"]=="native":
         return native.invoke(BASE/"native-home",j,run)
     patch=MDL.parent.parent/"config"
@@ -155,11 +165,14 @@ def guide(folder,j,run,action,msg,hard=False):
     else: need(s["state"]=="running","Job inactive. Use resume.")
     if j["engine"]=="mdl":
         mdl(action,*(["--hard"] if hard else []),j["id"],msg)
+    elif action=="resume" and j["engine"]=="handoff":
+        import handoff
+        return emit(handoff.begin(folder,j,run,msg))
     elif action=="resume": return native.invoke(BASE/"native-home",j,run,msg,s["session"])
     else:
         need(not hard,"Native job runs in foreground. Interrupt that process and resume by ID.")
-        with (run/"STEER.md").open("a",encoding="utf8") as f:
-            f.write(f"\n- {stamp()} {msg}\n")
+        from steering import replace
+        emit(replace(run,msg))
     return 0
 
 def dispatch(folder,j,run,*,snapshot=None,stall_seconds=300):
@@ -233,14 +246,15 @@ def parser():
     w.add_argument("jobs",nargs="+",type=ident)
     w.add_argument("--stall",type=int,default=5,help="Idle threshold in minutes")
     w.add_argument("--timeout",type=int,help="Native wait in seconds, default 900. Zero samples once.")
-    for verb in ("init","attach","start","status","next","memory","steer","resume","stop","answer","diff","gate","review","lesson"):
+    for verb in ("init","attach","start","status","next","memory","steer","resume","stop","answer","diff","gate","review","lesson","deliver"):
         p=sub.add_parser(verb)
         p.add_argument("job",type=ident)
         if verb in ("init","attach"):
             if verb=="init": p.add_argument("--cwd",required=True)
             p.add_argument("--no-memory",action="store_true",help="Omit automatic lesson recall when preparing the brief")
             p.add_argument("--focus",metavar="FILE",help="Native lead writes a single project-root file. Supervisor runs the checks.")
-            p.add_argument("--engine",choices=["mdl","native"],default="mdl")
+            p.add_argument("--engine",choices=["mdl","native","handoff"],default="mdl")
+            p.add_argument("--worker",type=ident,help="Named external worker for a single-file handoff")
             p.add_argument("--lane",choices=LANES,required=True)
             p.add_argument("--task",required=True)
             p.add_argument("--workflow",choices=["auto","code","interface","film","dual","reverse","fframes","remotion","hyperframes"],default="auto")
@@ -259,8 +273,13 @@ def parser():
             p.add_argument("--repeat",action="store_true")
             p.add_argument("--selfmod",action="store_true")
         if verb in ("steer","resume"):
-            p.add_argument("message")
+            p.add_argument("message", nargs="?")
+            p.add_argument("--notes",nargs=2,metavar=("NOTES_JSON","MOVIE"),type=Path,
+                           help="Use reviewed frame notes bound to this exact film")
             if verb=="steer": p.add_argument("--hard",action="store_true")
+        if verb=="deliver":
+            p.add_argument("--worker",type=ident,required=True)
+            p.add_argument("--note",required=True)
         if verb=="answer":
             p.add_argument("number")
             p.add_argument("file",type=Path)
@@ -297,7 +316,7 @@ def main(argv=None):
         if backends=={"mdl"}:
             need(a.timeout is None,"--timeout applies only to native jobs")
             return mdl("watch","--stall",a.stall,*a.jobs)
-        need(backends=={"native"},"Watch native and mdl jobs in separate terminals")
+        need(backends<={"native","handoff"},"Watch native and mdl jobs in separate terminals")
         from native_watch import watch
         return emit(watch(BASE,jobs,dispatch,a.stall*60,a.timeout))
     folder=BASE/a.job
@@ -308,7 +327,13 @@ def main(argv=None):
     if c=="memory":
         from brief_memory import describe
         return emit(describe(folder,j))
-    if c in ("start","resume") or (c=="steer" and a.hard):
+    if c in ("resume","steer"):
+        need((a.message is None) != (a.notes is None),"Supply one correction or --notes NOTES_JSON MOVIE")
+        if a.notes:
+            from screening import import_notes
+            a.message=import_notes(*a.notes)
+        need(a.message.strip(),"Empty correction")
+    if c in ("start","resume","deliver") or (c=="steer" and a.hard) or (c=="stop" and j["engine"]=="handoff"):
         lock=folder/"start.lock"
         try:
             write(lock,dict(pid=os.getpid(),action=c,at=stamp()))
@@ -317,6 +342,10 @@ def main(argv=None):
         try:
             if c=="start": return cmd_start(folder,j,run)
             need(run.is_dir(),"Job has not started")
+            if c in ("deliver","stop"):
+                import handoff
+                need(j["engine"]=="handoff","Delivery is only for handoff jobs")
+                return emit(handoff.finish(run,j,a.worker,a.note) if c=="deliver" else handoff.stop(run))
             need(a.message.strip(),"Empty steer")
             return guide(folder,j,run,c,a.message,c=="steer")
         finally: lock.unlink(missing_ok=True)
@@ -334,7 +363,9 @@ def main(argv=None):
     if c in ("stop","diff"):
         need(j["engine"]=="mdl","Use foreground process controls or Git for native")
         return mdl(c,a.job)
-    if c=="answer": return answer(folder,j,run,a.number,a.file)
+    if c=="answer":
+        need(j["engine"]!="handoff","Resolve external dependencies with the worker directly")
+        return answer(folder,j,run,a.number,a.file)
     if c=="steer":
         need(a.message.strip(),"Empty steer")
         return guide(folder,j,run,c,a.message,getattr(a,"hard",False))
@@ -349,6 +380,7 @@ def main(argv=None):
         need(rows and rows[-1][1]["decision"]=="accept","Record acceptance after repair first")
         rejects=[(p,x) for p,x in rows if x["decision"]=="revise"]
         need(rejects,"Need a revision and subsequent acceptance")
+        require_repair(rejects[-1][1], rows[-1][1])
         check_review(folder,j,rows[-1][1],boundary(j,run))
         now=stamp()
         lesson=dict(id=f"director-{a.job}-{time.time_ns()}",date=now[:10],project=j["lane"],

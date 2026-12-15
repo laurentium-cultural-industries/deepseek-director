@@ -126,15 +126,18 @@ def invoke(home,j,run,msg=None,sid=None):
         cmd+=["--add-dir",str(run)]
     if msg:
         if not sid: raise ValueError("No saved session")
+        from steering import pack, replace
+        pack(msg)
+        replace(run)  # New correction travels once in the resumed user turn.
         cmd+=["--session-id",sid]
     prompt=f"""Target project {j['cwd']}. Start with the assigned source files in that project. Keep project work inside the requested scope. Do not search parent directories or the Director installation for missing tools.
 If shell preparation fails, use the native read and patch tools for the scoped changes. Record unavailable gates for the supervisor without claiming a pass. Never change permissions to work around a failed shell.
 Supervisor folder {run}. Use lci-director MCP on demand.
-Read STEER.md in that folder before each edit and gate. For external dependencies, create the next requests/N.json with kind, tool, args and why. Check responses/N.json every 15s up to 40 times. Do independent work while waiting. Report an unresolved request as blocked. Write the delivery report to {run / 'result.md'}.
+Read STEER.md in that folder before each edit and gate. It contains only the latest correction. Keep the original brief in force. For external dependencies, create the next requests/N.json with kind, tool, args and why. Check responses/N.json every 15s up to 40 times. Do independent work while waiting. Report an unresolved request as blocked. Write the delivery report to {run / 'result.md'}.
 """ + (msg or (run.parent/"brief.md").read_text(encoding="utf8"))
     if j.get("focus"):
         from focus import prompt as focused_prompt
-        prompt=focused_prompt(j,run,msg or (run.parent/"brief.md").read_text(encoding="utf8"))
+        prompt=focused_prompt(j,run,msg or (run.parent/"brief.md").read_text(encoding="utf8"),resuming=bool(msg))
     status=run/"status"
     def event(log,name,**kw):
         log.write((json.dumps(dict(type="mdl",event=name,at=datetime.now(timezone.utc).isoformat(),**kw))+"\n").encode())

@@ -7,7 +7,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from hermes_rank import CatalogEntry, _corpus_stats, _tokenize, search_catalog
-from receipts import boundary, check_review, digest, need, read, stamp, write
+from receipts import boundary, check_review, checked_gate, digest, need, read, require_repair, stamp, write
 
 
 def _base():
@@ -27,7 +27,7 @@ def _line(s, size=280):
 def _accepted(folder):
     """Check the historical gate receipts bound to this review, not today's Git HEAD."""
     j = read(folder / "job.json")
-    need(j["id"] == folder.name and j["engine"] in ("native", "mdl"), "Wrong job")
+    need(j["id"] == folder.name and j["engine"] in ("native", "mdl", "handoff"), "Wrong job")
     need(not j.get("attached"), "An attached brief cannot prove what the worker received")
     need(digest(folder / "brief.md") == j["brief_hash"], "Brief changed")
     docs = sorted((folder / "reviews").glob("*.json"))
@@ -39,12 +39,8 @@ def _accepted(folder):
     need(j["gates"] and set(j["gates"]) == set(a["gates"]), "Gate set changed")
     for name, sha in a["gates"].items():
         need(re.fullmatch(r"[A-Za-z0-9][\w.-]*", name), "Invalid gate ID")
-        records = sorted((folder / "checks" / name).glob("*/receipt.json"))
-        need(records and digest(records[-1]) == sha, "Gate missing, changed or superseded")
-        gate = read(records[-1])
-        need(gate["stable"] is True and gate["code"] == 0 and gate["scope"] == a["scope"]
-             and gate["argv"] == j["gates"][name]
-             and digest(records[-1].with_name("output.log")) == gate["sha256"], "Broken gate evidence")
+        need(checked_gate(folder, name, j["gates"][name], a["scope"]) == sha,
+             "Gate missing, changed or superseded")
     for proof in a["proofs"].values():
         need(digest(Path(proof["report"])) == proof["sha256"], "Proof report changed")
     return j, docs, a
@@ -62,6 +58,7 @@ def _candidate(path):
     need(rejects and x["evidence"] == [digest(rejects[-1]), digest(docs[-1])]
          and x["symptom"] == read(rejects[-1])["note"] and j["lane"] == x["project"],
          "Lesson must bind the most recent repair and acceptance")
+    require_repair(read(rejects[-1]), accepted)
     rule, exception = (_line(x[k]) for k in ("rule", "counterexample"))
     need(rule.casefold() != exception.casefold(), "Distinguish the exception")
     cause, fix = (_line(x[k], 600) for k in ("cause", "fix"))
@@ -99,6 +96,48 @@ def _record(folder, changes, decision, reviewer, note, **extra):
     return dict(id=folder.name, **row)
 
 
+def _run_path(target, engine):
+    if engine in ("native","handoff"):
+        return target / engine
+    need(engine=="mdl", "Invalid holdout engine")
+    return Path(os.getenv("LCI_RUNS", "/workspace/model-delegate/runs")) / target.name
+
+
+def _run_mark(run):
+    """Detect ordinary resumes and rewrites without loading the transcript."""
+    need((run / "status").read_text(encoding="utf-8-sig").strip()=="done", "Holdout reopened")
+    events=(run / "events.jsonl").stat()
+    result=(run / "result.md").stat()
+    return [events.st_size, events.st_mtime_ns, result.st_size, result.st_mtime_ns]
+
+
+def _holdout_intact(base, approval):
+    # Historical approval always included the review digest. New ones also pin
+    # the completed invocation so a resume suppresses recall before rereview.
+    name=approval["holdout"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", name):
+        return False
+    target=base/name
+    docs=list((target/"reviews").glob("*.json"))
+    if (target/"start.lock").exists() or len(docs)!=1 or digest(docs[0])!=approval["evidence"]:
+        return False
+    review=read(docs[0])
+    if review["decision"]!="accept" or review["opened"] is not True:
+        return False
+    if "run_mark" in approval or "engine" in approval:
+        if _run_mark(_run_path(target, approval["engine"]))!=approval["run_mark"]:
+            return False
+    # A newer check invalidates the original approval even if it failed before
+    # producing a receipt. Read only small receipts here, never gate output.
+    for key, expected in review.get("gates", {}).items():
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", key):
+            return False
+        dirs=sorted((target/"checks"/key).glob("*"))
+        if not dirs or digest(dirs[-1]/"receipt.json")!=expected:
+            return False
+    return True
+
+
 def approve(key, holdout, reviewer, note, checked_exception=False):
     need(checked_exception, "Check the exception against the result first")
     folder = _item(key)
@@ -113,9 +152,9 @@ def approve(key, holdout, reviewer, note, checked_exception=False):
          and holdout != data["source"], "Use a different job")
     target = _base() / holdout
     j, docs, a = _accepted(target)
-    run = (target / "native" if j["engine"] == "native" else
-           Path(os.getenv("LCI_RUNS", "/workspace/model-delegate/runs")) / holdout)
+    run = _run_path(target, j["engine"])
     need(not (target / "start.lock").exists(), "Holdout session operation in progress")
+    mark = _run_mark(run)
     check_review(target, j, a, boundary(j, run))
     need(j["lane"] == data["lane"] and data["session"] != a["scope"]["session"],
          "Use a separate session in the same lane")
@@ -124,7 +163,9 @@ def approve(key, holdout, reviewer, note, checked_exception=False):
          "Start a later job with the exact trial as context")
     need(len(docs) == 1, "Holdout failed first review. Rework this candidate before promotion")
     need(not any(read(p).get("holdout") == holdout for p in changes), "Use a new holdout")
+    need(mark == _run_mark(run) and not (target / "start.lock").exists(), "Holdout changed during approval")
     return _record(folder, changes, "approve", reviewer, note, holdout=holdout,
+                   engine=j["engine"], run_mark=mark,
                    evidence=digest(docs[-1]), exception_checked=True,
                    manifest=digest(folder / "manifest.json"), skill=digest(folder / "SKILL.md"))
 
@@ -142,7 +183,8 @@ def recall(query: str, lane: str, limit: int = 3, *, base=None) -> list[dict]:
     matches = []
     if not query_terms or limit <= 0:
         return []
-    for folder in ((Path(base) if base is not None else _base()) / ".learning").glob("lesson-*"):
+    root = Path(base) if base is not None else _base()
+    for folder in (root / ".learning").glob("lesson-*"):
         try:
             changes = _history(folder)
             if not changes:
@@ -153,7 +195,7 @@ def recall(query: str, lane: str, limit: int = 3, *, base=None) -> list[dict]:
                     or digest(folder / "SKILL.md") != last["skill"]):
                 continue
             data = read(folder / "manifest.json")
-            if data["lane"] != lane or data["id"] != folder.name:
+            if data["lane"] != lane or data["id"] != folder.name or not _holdout_intact(root, last):
                 continue
             row = {k: data[k] for k in ("id", "lane", "source", "rule", "counterexample")}
             row.update(holdout=last["holdout"], skill=str(folder / "SKILL.md"))

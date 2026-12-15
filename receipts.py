@@ -57,16 +57,24 @@ def boundary(j,run):
         for line in stream:
             if not line.strip(): continue
             event=json.loads(line)
-            if event.get("type")=="mdl" and event.get("event") in ("start","resume"): started=event.get("at")
+            if event.get("type") in ("mdl","handoff") and event.get("event") in ("start","resume"): started=event.get("at")
     need(started,"Missing invocation time")
     record=dict(started=started,session=r["session"],cycle=r["cycles"],events=digest(run/"events.jsonl"),
                 result=digest(run/"result.md"),**fingerprint(j["cwd"]))
+    if r.get("relay_sha256"): record["relay_sha256"]=r["relay_sha256"]
     if j.get("focus") and j.get("bind_focus"):record["focus_sha256"]=focus_digest
     return record
+
+def last_rejection(folder):
+    for p in sorted((folder/"reviews").glob("*.json"), reverse=True):
+        if read(p)["decision"]=="revise":
+            return p
+    return None
 
 def gate(folder,j,run,key,argv):
     need(key in j["gates"] and argv and j["gates"][key]==argv,"Gate differs from the recorded argument list")
     before=boundary(j,run)
+    rejected=last_rejection(folder)
     out=folder/"checks"/key
     out.mkdir(parents=True,exist_ok=True)
     item=out/str(time.time_ns())
@@ -75,6 +83,8 @@ def gate(folder,j,run,key,argv):
         proc=subprocess.run(argv,cwd=j["cwd"],stdout=f,stderr=subprocess.STDOUT,shell=False)
     rec=dict(at=stamp(),scope=before,argv=argv,code=proc.returncode,
              sha256=digest(item/"output.log"),stable=before==boundary(j,run))
+    if rejected: rec["after_rejection"]=digest(rejected)
+    rec["stable"]=rec["stable"] and last_rejection(folder)==rejected
     write(item/"receipt.json",rec)
     need(rec["code"]==0 and rec["stable"],f"Gate failed or worktree moved. See {item}")
     return rec
@@ -85,13 +95,19 @@ def norm(url):
     return (p.scheme,p.hostname,p.port,p.path or "/",p.query,p.fragment)
 
 def inspect_web(report,path,url):
-    need(norm(report["url"])==norm(url),"Wrong page")
+    route=report.get("routeSha256")
+    if route:
+        need(hashlib.sha256(url.encode("utf-8")).hexdigest()==route,"Wrong page")
+        need(norm(report["url"])[:3]==norm(url)[:3],"Wrong origin")
+    else:
+        need(norm(report["url"])==norm(url),"Wrong page")
     widths=(390,768,1024,1280,1440,1920)
     expected={(w,c) for w in widths for c in ("light","dark")}
     checks=report["checks"]
     need({(c["width"],c["theme"]) for c in checks}==expected,"Incomplete web matrix")
     for c in checks:
-        need(200<=c["status"]<300 and not c["auth"] and not c["empty"] and norm(c["landed"])==norm(url),
+        need(200<=c["status"]<300 and not c["auth"] and not c["empty"] and
+             c.get("routeSha256")==route and norm(c["landed"])==norm(report["url"]),
              "Page unavailable, empty, redirected or behind auth")
     need({(c["width"],c["theme"]) for c in report["captures"] if c["state"]=="initial"}==expected,
          "Missing viewport")
@@ -134,6 +150,13 @@ def checked_gate(folder,name,argv,scope):
     g=json.loads(data)
     need(g["argv"]==argv and g["scope"]==scope and g["stable"] is True and g["code"]==0 and
          digest(latest/"output.log")==g["sha256"],"Failed, stale or edited gate "+name)
+    rejected=last_rejection(folder)
+    if "after_rejection" in g:
+        need(rejected and g["after_rejection"]==digest(rejected),"Rerun after revision: "+name)
+    elif rejected:
+        # Old gates predate explicit rejection binding. Their directory and the
+        # review filename are both time.time_ns(), before any command executes.
+        need(int(latest.name)>int(rejected.stem),"Rerun after revision: "+name)
     return hashlib.sha256(data).hexdigest()
 
 def check_review(folder,j,review,scope):
@@ -149,11 +172,40 @@ def check_review(folder,j,review,scope):
         items.append((report,Path(proof["movie"]) if proof.get("movie") else None))
     need(evidence(j,items,scope)==review["proofs"],"Evidence changed since review")
 
+def rejected_work(j,items):
+    """Capture the failed work even if the agent, proof or gates failed."""
+    if j.get("focus"):
+        from focus import target,checksum
+        return {"focus_sha256":checksum(target(j["cwd"],j["focus"]))}
+    movies=sorted(digest(source) for _,source in items if source)
+    if movies: return {"movies":movies}
+    return {"tree":fingerprint(j["cwd"])["tree"]}
+
+def require_repair(rejected,accepted):
+    """A retry or an overturned review alone is insufficient to teach a rule."""
+    before=rejected.get("rejected_work") or {}
+    scope=accepted["scope"]
+    if "focus_sha256" in before:
+        changed=bool(scope.get("focus_sha256")) and before["focus_sha256"]!=scope["focus_sha256"]
+    elif before.get("movies"):
+        after={proof["artifact"] for proof in accepted["proofs"].values()}
+        changed=bool(after) and not set(before["movies"]).issubset(after)
+    else:
+        changed=bool(before.get("tree")) and before["tree"]!=scope["tree"]
+    need(changed,"Learning needs a changed target, rejected film or worktree after revision")
+
 def sign(folder,j,run,reviewer,note,items,observed,revise=False):
     need(reviewer.strip() and note.strip(),"Name reviewer and describe the observation")
     rec=dict(at=stamp(),reviewer=reviewer,note=note,decision="revise" if revise else "accept")
     rec["cycle"]=summary(run)["cycles"]
-    if not revise:
+    if revise:
+        try:
+            rec["rejected_work"]=rejected_work(j,items)
+        except (OSError,ValueError,subprocess.SubprocessError):
+            # A failed deliverable may legitimately have no readable work.
+            # Keep the review, but never treat it as a learning baseline.
+            rec["rejected_work"]=None
+    else:
         need(observed,"Open the final artifact or diff, then attest with --opened")
         scope=boundary(j,run)
         gates={name:checked_gate(folder,name,argv,scope) for name,argv in j["gates"].items()}

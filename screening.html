@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>Director · Motion review</title>
+<style>
+/* TYPE */
+*{box-sizing:border-box}body{margin:0;color:#f3f4f5;background:#101011;font:14px Geist,Arial,sans-serif;--o:#ff925f;--muted:#aeafb5;--line:#333438}
+button,textarea,input{font:inherit;color:inherit}button{background:#242427;border:1px solid #363639;border-radius:7px;cursor:pointer;padding:9px 13px;white-space:nowrap;transition:background .15s}
+button:not(:disabled):hover{background:#38383b}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--o);outline-offset:3px}
+button:disabled{opacity:.43;cursor:default}button.primary{background:#f5f4f2;color:#111;font-weight:550}button.primary:not(:disabled):hover{background:#dededd}
+header,section,footer,.row{display:flex;align-items:center;gap:10px}header{height:64px;padding:0 3vw;border-bottom:1px solid var(--line)}
+header svg{color:var(--o)}strong{font-weight:580;letter-spacing:-.035em}header strong{font-size:20px}
+.divider{color:#57585d;font-size:20px;margin:0 4px}.grow{flex:1;min-width:0}.mute,small{color:var(--muted)}.mono,small,time,code{font:12px Mono,monospace;letter-spacing:-.015em}
+main{margin:0 auto;padding:clamp(18px,3vw,46px) 3vw;max-width:1780px;display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,25vw,415px);gap:clamp(24px,3vw,56px)}
+article{min-width:0}.stage{display:grid;place-items:center;background:#070708;border-radius:8px;overflow:hidden;position:relative}
+#canvas{position:relative;max-width:100%;width:min(100%,calc(59vh * var(--aspect)));aspect-ratio:var(--aspect)}
+#preview,#wipe{position:absolute;inset:0;width:100%;height:100%}#preview{display:block;object-fit:contain}#wipe:empty{display:none}
+section{height:60px;gap:6px}section button{background:transparent;border:0;padding:9px;min-width:34px;display:grid;place-items:center;height:40px}
+section button svg{width:19px;height:19px;fill:currentColor}#play{border-radius:50%;background:white;color:#000;margin:0 2px;width:38px;height:38px}
+#play:hover{background:#dedede}#position{color:var(--o)}#compare{display:flex;gap:8px;align-items:center;background:#222225;border:1px solid var(--line);padding:0 10px;font-size:13px}
+#compare[aria-pressed=true]{color:#ffae80;background:#32251f;border-color:#965330}
+#scrub{accent-color:var(--o);width:100%;height:18px;margin:0 0 12px;cursor:ew-resize}
+#strip{display:flex;gap:6px}#strip button{flex:1;min-width:0;padding:0;border:1px solid transparent;background:none;position:relative;text-align:left;border-radius:4px;overflow:hidden}
+#strip img{width:100%;display:block;aspect-ratio:16/10;object-fit:contain;background:#070708}#strip button.active{border-color:var(--o)}
+#strip small{display:block;padding:6px 3px}#strip button.pin small{color:var(--o)}.meta{justify-content:space-between;margin-top:20px;color:#97979c}
+h1{font-size:clamp(30px,3vw,55px);font-weight:535;letter-spacing:-.06em;margin:0 0 5px;line-height:1.12;overflow-wrap:anywhere}
+h2{font-size:16px;font-weight:530;letter-spacing:-.025em;margin:0}
+aside{padding:0;min-width:0}aside>div{padding:20px 0;border-top:1px solid var(--line);margin-top:21px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:10px;background:#8ee5b3;margin-right:7px}
+.detail{margin:14px 0 0;color:var(--muted);line-height:1.5;font-size:13px}#spans{display:flex;flex-wrap:wrap;gap:5px}#spans button{padding:5px;margin-top:8px;font-size:12px}
+textarea{width:100%;margin:14px 0 8px;padding:12px;border-radius:7px;background:#19191b;border:1px solid #3d3d42;resize:vertical;min-height:84px;line-height:1.5}
+textarea::placeholder{color:#97979c}#marks .row{margin:12px 0;gap:8px}#marks .row button:first-child{flex:1;min-width:0;white-space:normal;text-align:left;overflow-wrap:anywhere}
+#marks .row button:first-child small{color:var(--o);margin-right:10px}#marks .row button:last-child{background:none;border:0;color:#babac2}
+#export{width:100%;font-weight:530}#hint{min-height:34px;margin-top:10px;font-size:12px;color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:870px){main{grid-template-columns:1fr;gap:24px;padding:16px 4vw 32px}header{height:54px;padding:0 4vw}aside{padding-bottom:25px}
+aside>div{margin:16px 0 0;padding:16px 0 0}#canvas{width:min(100%,calc(54vh * var(--aspect)))}textarea{font-size:16px}button{min-height:42px}.meta{margin-top:9px}.wide{display:none}#clock{margin-left:6px}}
+@media(max-width:480px){header strong{font-size:17px}header span{font-size:13px}section{gap:1px;height:55px}#compare{font-size:12px;margin:0;padding:0 8px;gap:4px}#compare svg{display:none}#play{min-height:34px;width:34px;height:34px}section button{min-width:29px;padding:5px}#position{display:none}.meta small{font-size:11px}}
+</style>
+<header><svg width="26" height="24" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true"><path d="M0 20 8 4h4L4 20zm7 0L15 4h4l-8 16zm7 0 8-16h4l-8 16z"/></svg><strong>Director</strong><span class="divider">/</span><span class="mute">Motion review</span><span class="grow"></span><small class="wide" id="key"></small></header>
+<main>
+<article>
+<div class="stage"><div id="canvas"><img alt="Review frame" id="preview"><div id="wipe"></div></div></div>
+<section>
+<button id="prev" aria-label="Previous frame"><svg viewBox="0 0 20 20"><path d="M3 3h2v14H3zM16 3 6 10l10 7z"/></svg></button>
+<button id="play" aria-label="Play"><svg viewBox="0 0 20 20"><path id="playIcon" d="M5 3 17 10 5 17z"/></svg></button>
+<button id="next" aria-label="Next frame"><svg viewBox="0 0 20 20"><path d="M15 3h2v14h-2zM4 3l10 7-10 7z"/></svg></button>
+<time id="clock"></time><small class="wide" id="total"></small><span class="grow"></span><small id="position"></small><span class="grow"></span>
+<button id="compare" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M9 1h2v18H9zM2 4h5v12H2zm11 0h5v12h-5z"/></svg><span id="mode">Compare seam</span></button>
+</section>
+<input type="range" min="0" value="0" id="scrub" aria-label="Frame timeline">
+<div id="strip" aria-label="Filmstrip"></div>
+<div class="row meta"><small id="frames"></small><small>Silent preview</small></div>
+</article>
+<aside>
+<h1 id="title"></h1><small id="details"></small>
+<div><div class="row"><h2 class="grow">Continuity</h2><span><span class="dot" id="light"></span><span id="status"></span></span></div>
+<p class="detail" id="summary"></p><div id="spans"></div><p id="fail" class="detail" hidden></p></div>
+<div><div class="row"><h2 class="grow">Frame notes</h2><small id="frame"></small></div>
+<textarea id="edit" rows="3" maxlength="1024" aria-label="Frame note" placeholder="What should change here?"></textarea>
+<div class="row"><small class="grow" id="budget"></small><button id="add" class="primary" disabled>Add note</button></div>
+<div id="marks"></div>
+</div>
+<div><button id="export" disabled>Save notes for agent ↓</button>
+<p id="hint" role="status">Notes stay in this tab until you save them. The agent receives only frame numbers and your instructions.</p></div>
+</aside>
+</main>
+<script>
+'use strict';
+/* STRIP */
+/* SEAM */
+const data=/* META */;
+const images=/* FRAMES */;
+const $=s=>document.getElementById(s), {ids,times,scan}=data;
+const frame=n=>'F'+String(n).padStart(4,'0'), sec=t=>t.toFixed(2)+'s', src=i=>'data:image/jpeg;base64,'+images[i];
+const labels=new Map(), drafts=new Map(), pins=[];
+let idx=0,stopWipe=null,playing=false,t0=0,request=0;
+$('canvas').style.setProperty('--aspect',data.width/data.height);
+$('title').textContent=data.title; document.title=data.title+' · Director';
+$('details').textContent=data.width+' × '+data.height+'   /   '+data.fps+' fps   /   '+data.count+' frames';
+$('key').textContent='SHA-256   '+data.source.slice(0,12);
+$('frames').textContent=ids.length===data.count?'All '+data.count+' frames':ids.length+' of '+data.count+' frames · sampled';
+$('total').textContent=' / '+sec(data.end);
+$('scrub').max=ids.length-1;
+const jump=scan.seam.outlier;
+$('status').textContent=data.passed?'Checks passed':'Check failed';
+if(!data.passed){$('light').style.background='#ff8957';$('fail').hidden=false;$('fail').textContent=data.failures.join(' ')}
+const countText=(n,name)=>n+' '+name+(n===1?'':'s');
+$('summary').textContent=(jump===null?'Too few frames to compare.':jump?'Large change from end to start.':'No large jump at the seam.')+' '+countText(scan.exact_holds.count,'identical hold')+' · '+countText(scan.near_static.count,'quiet interval')+'.';
+for(const k of ['exact_holds','near_static'])for(const [a,b] of scan[k].longest_inclusive){
+ const button=document.createElement('button');button.textContent=(k==='near_static'?'Quiet ':'Hold ')+a+'–'+b;
+ pins.push(a,b);button.onclick=()=>go(ids.indexOf(a));$('spans').append(button);
+}
+const saved=()=>[...labels].sort((a,b)=>a[0]-b[0]).map(([frame,note])=>({frame,note}));
+const bytes=list=>list.length?new TextEncoder().encode('Motion review '+data.source.slice(0,12)+' (zero-based frames). Revise only these points.\n'+list.map(r=>frame(r.frame)+'  '+r.note).join('\n')).length:0;
+function counts(){
+ const items=saved().filter(n=>n.frame!==ids[idx]);
+ const note=$('edit').value.trim().replace(/\s+/gu,' ');
+ if(note)items.push({frame:ids[idx],note});
+ const size=bytes(note?items:saved());
+ $('budget').textContent=size+' / '+data.budget+' bytes';
+ $('budget').style.color=size>data.budget?'#ff915c':'';
+ $('add').disabled=!!stopWipe||!note||items.length>8||size>data.budget;
+ $('add').textContent=labels.has(ids[idx])?'Update note':'Add note';
+ $('export').disabled=!labels.size;
+}
+function listNotes(){
+ $('marks').replaceChildren();
+ for(const row of saved()){
+  const line=document.createElement('div'),jump=document.createElement('button'),del=document.createElement('button'),num=document.createElement('small');
+  line.className='row';num.textContent=frame(row.frame);
+  jump.append(num,document.createTextNode(row.note));jump.onclick=()=>go(ids.indexOf(row.frame));
+  del.textContent='×';del.setAttribute('aria-label','Remove '+num.textContent);
+  del.onclick=()=>{labels.delete(row.frame);drafts.delete(row.frame);listNotes();draw(true)};
+  line.append(jump,del);$('marks').append(line);
+ }
+ buildStrip();counts();
+}
+function lightStrip(){
+ let hit=null,dist=Infinity;
+ for(const el of $('strip').children){
+  const d=Math.abs(Number(el.dataset.frame)-ids[idx]);if(d<dist){dist=d;hit=el}
+  el.classList.remove('active');
+ }
+ if(hit)hit.classList.add('active');
+}
+function buildStrip(){
+ const slots=Math.max(3,Math.min(12,Math.floor($('strip').clientWidth/82)));
+ const selected=filmstrip(ids,[...labels.keys(),...pins],slots);
+ $('strip').replaceChildren();
+ for(const id of selected){
+  const b=document.createElement('button'),image=document.createElement('img'),label=document.createElement('small');
+  image.alt='';image.src=src(ids.indexOf(id));label.textContent=frame(id)+(labels.has(id)?' •':'');
+  b.dataset.frame=id;b.classList.toggle('pin',labels.has(id));b.append(image,label);b.onclick=()=>go(ids.indexOf(id));$('strip').append(b);
+ }
+ lightStrip();
+}
+function draw(refresh){
+ $('preview').src=src(idx);$('scrub').value=idx;$('scrub').setAttribute('aria-valuetext',frame(ids[idx]));
+ $('clock').textContent=sec(times[idx]);$('position').textContent=frame(ids[idx]);$('frame').textContent=stopWipe?'END / START':frame(ids[idx]);
+ if(refresh)$('edit').value=drafts.get(ids[idx])??labels.get(ids[idx])??'';
+ lightStrip();counts();
+}
+function pause(){
+ playing=false;cancelAnimationFrame(request);$('playIcon').setAttribute('d','M5 3 17 10 5 17z');$('play').setAttribute('aria-label','Play');
+}
+function wipe(on){
+ pause();if(stopWipe){stopWipe();stopWipe=null}
+ if(on)stopWipe=mountSeam($('wipe'),src(ids.length-1),src(0),data.count-1);
+ $('preview').hidden=on;$('mode').textContent=on?'Back to cut':'Compare seam';
+ $('compare').setAttribute('aria-pressed',String(on));$('edit').disabled=on;draw(true);
+}
+function go(i){if(stopWipe)wipe(false);pause();idx=(i+ids.length)%ids.length;draw(true)}
+function tick(ms){
+ if(!playing)return;
+ const t=((ms-t0)/1000+data.end)%data.end;
+ let i=0;while(i+1<times.length&&times[i+1]<=t)i++;
+ if(i!==idx){idx=i;draw(true)}request=requestAnimationFrame(tick);
+}
+function toggle(){
+ if(playing)return pause();if(stopWipe)wipe(false);playing=true;t0=performance.now()-times[idx]*1000;
+ $('playIcon').setAttribute('d','M5 3h4v14H5zM12 3h4v14h-4z');$('play').setAttribute('aria-label','Pause');request=requestAnimationFrame(tick);
+}
+$('prev').onclick=()=>go(idx-1);$('next').onclick=()=>go(idx+1);$('play').onclick=toggle;
+$('compare').onclick=()=>wipe(!stopWipe);$('scrub').oninput=e=>go(+e.target.value);
+$('edit').onfocus=pause;$('edit').oninput=()=>{drafts.set(ids[idx],$('edit').value);counts()};
+$('add').onclick=()=>{
+ const text=$('edit').value.trim().replace(/\s+/gu,' ');labels.set(ids[idx],text);drafts.delete(ids[idx]);listNotes();draw(true);
+ $('hint').textContent=labels.size===8?'Eight notes saved in this tab. Remove one to add another.':'Save the notes file before closing this tab.';
+};
+$('export').onclick=()=>{
+ const payload={format:data.format,source_sha256:data.source,frames:data.count,notes:saved()};
+ const a=document.createElement('a');a.download='notes-'+data.source.slice(0,12)+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ $('hint').textContent='Exported '+labels.size+' notes for this cut. Check the JSON before passing it to Director.';
+};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('textarea,input')||e.metaKey||e.altKey||e.ctrlKey)return;
+ if(e.key==='Escape'&&stopWipe)wipe(false);
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(idx+(e.key==='ArrowLeft'?-1:1))}
+ if(e.key===' '&&!e.target.matches('button')){e.preventDefault();toggle()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+window.addEventListener('resize',buildStrip);buildStrip();draw(true);
+</script>
+</html>
