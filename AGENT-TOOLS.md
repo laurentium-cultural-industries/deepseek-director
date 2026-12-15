@@ -65,3 +65,25 @@ Run `python -B learn.py index` to rebuild a disposable index for an existing vau
 Open **Review a film**. Drop an H.264 MP4 into the viewer, pause, step with the arrow keys or type a frame number and choose **Pin**. Export the selected stills and instructions with **Save agent HTML**. The recipient can read the [review fields](studies/loom/agent.md) without running the page. **Save notes.json** retains compatibility with screening.py. For a second cut, choose **Compare revision**. Compare only matching frame clocks and dimensions.
 
 Use a browser with H.264 WebCodecs support. The local viewer reads one unfragmented AVC1 track up to 192 MiB and 250,000 frames. For complex edit lists, rotation metadata and unsupported media use the [desktop review](CONTINUITY.md). A film hash binds a correction to the original cut. Stills are for inspection. Keep the full-resolution films and editable sources available to whoever will make the changes.
+
+## Choose a worker automatically
+
+Use **Brief an agent**, enter **auto** as the worker and save job.json. Run the following from the Director folder. The first command only previews the ranking. The second prepares the selected worktree and brief.
+
+~~~sh
+python -B dispatch.py job.json --candidate codex --candidate animator
+python -B dispatch.py job.json --candidate codex --candidate animator --start
+~~~
+
+To compare two installed Codex model choices, replace MODEL_A and MODEL_B with the model IDs available in your CLI. Run this on a fresh packet. Only run a trusted assignment. Each CLI turn can consume usage.
+
+~~~sh
+python -B dispatch.py job.json --candidate codex:MODEL_A --candidate codex:MODEL_B --run
+~~~
+
+- Candidates come from your command. A named worker in a packet stays fixed. A job keeps its first selection across corrections. Include that candidate when continuing the job.
+- With **--run**, a selected Codex CLI worker gets one turn followed by the fixed structural check. If an external worker wins, its handoff waits for the corresponding agent to call director_next and director_deliver. Run the same dispatch command again to check a submitted file. No automatic retries or publishing occur.
+- Director uses first reviews from the same lane and local state folder. Each worker or named Codex model starts at 0.5. Its score is (accepted + 1) / (accepted + revised + 2). Ties use command order. A delivered file with no review does not move the score. A score describes this local review history. Different assignments may have very different difficulty.
+- Workers using one trusted state directory receive the same eligible approved lessons. A reviewer still inspects the work, records the outcome and decides which lessons to approve. Model weights stay unchanged.
+
+Only the local supervisor CLI runs dispatch. An HTML attachment cannot start a model. Worker labels identify local routes, and do not log you into an outside provider.

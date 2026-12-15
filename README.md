@@ -4,9 +4,13 @@ Move one idea from an interactive site into a frame-accurate film. Pick a design
 
 **[Download the private release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest)** · [Eve editor](EVE.md) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skills](PACKS.md) · [Rendering](ENGINES.md) · [Learning](LEARNING.md)
 
+## Choose a worker
+
+[Preview automatic selection](AGENT-TOOLS.md#choose-a-worker-automatically) with a list of allowed workers or Codex models. The local supervisor uses first reviews from the same kind of job. It can run one Codex turn and the structural check, then stop for review.
+
 ## Review a film
 
-[Open Director](https://laurentium-director.vercel.app) · [Download Director.html](https://laurentium-director.vercel.app/Director.html) · [Compare the two Unison cuts](studies/unison/Unison-Review.html) · [Source and run notes](studies/unison)
+[Open Director](https://laurentium-director.vercel.app) · [Download Director.html](https://laurentium-director.vercel.app/Director.html) · [Watch Unison](studies/unison/Unison-Preview.mp4) · [Compare the two Unison cuts](studies/unison/Unison-Review.html) · [Source and run notes](studies/unison)
 
 Choose **Review a film**, open an H.264 MP4 and pin up to eight notes. **Compare revision** checks the clock and dimensions before pairing the stills. **Save agent HTML** packages the selected frames and instructions for another agent. Open that file locally to see both cuts. The movie stays on your machine.
 

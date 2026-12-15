@@ -2,6 +2,10 @@
 
 One red pendulum leads 28 polished steel ones. Look along their common axis at 20 seconds and the row becomes a single dot. The lettering arrives around it. In the score a five-note chord resolves at the same instant.
 
+[Watch the revised film](Unison-Preview.mp4) · [Compare the marked frames](Unison-Review.html) · [Read the original notes](notes.json)
+
+The 720p viewing copy runs 24 seconds at 30 fps. The review refers to the 1080p masters. The smaller file has its own fingerprint and cannot stand in for the original during an import.
+
 ## Rebuild
 
 Use Linux or WSL with GCC, OpenMP, Git, FFmpeg with libx264 and AAC, ffprobe, and Python 3.12. The build uses the two licensed Geist weights in fonts. Run these commands from this folder in a fresh copy.
