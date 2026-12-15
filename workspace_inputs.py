@@ -1,8 +1,10 @@
 """Read-only discovery for Lexi's verstak-demo, laurentium-motion, and motion-foundry workspace inputs."""
 from pathlib import Path
 import os
+import re
 
 HERE = Path(__file__).resolve().parent
+SHA = re.compile(r"[0-9a-f]{40}")
 
 
 def _resolve_dir(candidates):
@@ -33,16 +35,21 @@ def _git_head(repo_dir):
         return None
     if head.startswith("ref: "):
         ref = head[5:].strip()
+        if not ref.startswith("refs/heads/") or ".." in ref.split("/") or Path(ref).is_absolute():
+            return {"branch": None, "head": None}
         branch = ref.removeprefix("refs/heads/")
-        ref_file = git_entry / ref
         sha = None
-        if ref_file.is_file():
-            try:
-                sha = ref_file.read_text(encoding="utf-8", errors="replace").strip()[:12]
-            except OSError:
-                sha = None
+        try:
+            base = git_entry.resolve()
+            ref_file = (base / ref).resolve()
+            if ref_file.is_relative_to(base) and ref_file.is_file():
+                value = ref_file.read_text(encoding="utf-8", errors="replace").strip()
+                if SHA.fullmatch(value):
+                    sha = value[:12]
+        except OSError:
+            sha = None
         return {"branch": branch, "head": sha}
-    return {"branch": None, "head": head[:12]}
+    return {"branch": None, "head": head[:12] if SHA.fullmatch(head) else None}
 
 
 def _subdirs(folder, limit=64):

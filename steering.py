@@ -22,8 +22,9 @@ def pack(message):
 
 def build_file_pointer(run, source_path, summary_text=None):
     """Copy a longer UTF-8 correction note into run/steer-notes and return a <=1024B pointer message."""
-    src = Path(source_path).resolve(strict=True)
-    need(src.is_file() and not src.is_symlink(), "Correction file must be an ordinary file")
+    given = Path(source_path)
+    need(not given.is_symlink() and given.is_file(), "Correction file must be an ordinary file")
+    src = given.resolve(strict=True)
     raw = src.read_bytes()
     need(raw.strip() and b"\0" not in raw, "Correction file must be nonempty UTF-8 without NUL")
     need(len(raw) <= MAX_ATTACH_BYTES, f"Correction file exceeds {MAX_ATTACH_BYTES} bytes")

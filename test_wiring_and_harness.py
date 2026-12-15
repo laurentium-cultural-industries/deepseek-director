@@ -58,7 +58,7 @@ class TestWorkspaceInputs(unittest.TestCase):
         (active / ".git").mkdir(parents=True)
         (active / ".git/refs/heads").mkdir(parents=True)
         (active / ".git/HEAD").write_text("ref: refs/heads/import-oneturn\n", encoding="utf8")
-        (active / ".git/refs/heads/import-oneturn").write_text("0fa2251deadbeef\n", encoding="utf8")
+        (active / ".git/refs/heads/import-oneturn").write_text("0fa2251deadbeef" + "0" * 25 + "\n", encoding="utf8")
         (active / "LOG.md").write_text("# LOG\n", encoding="utf8")
 
         env = {
@@ -98,6 +98,28 @@ class TestWorkspaceInputs(unittest.TestCase):
             self.assertFalse(res.get("isError", False))
             payload = json.loads(res["content"][0]["text"])
             self.assertEqual(payload["films"], ["coupling"])
+
+
+    def test_git_head_refuses_ref_escape_and_non_sha(self):
+        secret = self.root / "SECRET"
+        secret.write_text("SECRET-TOKEN-0123456789\n", encoding="utf8")
+        g = self.root / "g"
+        g.mkdir()
+        repo = self.root / "mf-evil"
+        repo.mkdir()
+        (repo / ".git").write_text("gitdir: ../g\n", encoding="utf8")
+        for ref in ("../SECRET", str(secret), "refs/heads/../../SECRET"):
+            (g / "HEAD").write_text(f"ref: {ref}\n", encoding="utf8")
+            info = workspace_inputs._git_head(repo) or {}
+            self.assertIsNone(info.get("head"), ref)
+        (g / "HEAD").write_text("SECRET-TOKEN-0123456789\n", encoding="utf8")
+        self.assertIsNone((workspace_inputs._git_head(repo) or {}).get("head"))
+
+        sha = "a" * 40
+        (g / "refs/heads").mkdir(parents=True)
+        (g / "refs/heads/main").write_text(sha + "\n", encoding="utf8")
+        (g / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf8")
+        self.assertEqual(workspace_inputs._git_head(repo), {"branch": "main", "head": sha[:12]})
 
 
 class TestHarnessEnhancements(unittest.TestCase):
@@ -149,6 +171,25 @@ class TestHarnessEnhancements(unittest.TestCase):
             self.assertEqual(len(staged), 1)
             self.assertEqual(staged[0].read_text(encoding="utf8"), long_body)
             self.assertIn(str(staged[0]), steer_md.read_text(encoding="utf8"))
+
+    def test_symlinked_steer_file_and_ref_are_refused(self):
+        secret = self.root / "SECRET.txt"
+        secret.write_text("SECRET-TOKEN\n", encoding="utf8")
+        link = self.root / "note.md"
+        link.symlink_to(secret)
+        run = self.root / "steer-run"
+        with self.assertRaises(ValueError):
+            steering.build_file_pointer(run, link)
+        self.assertFalse(any((run / "steer-notes").glob("*")) if (run / "steer-notes").exists() else False)
+
+        with patch.multiple(director, BASE=self.root / "state", RUNS=self.root / "runs"):
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+                director.main([
+                    "init", "linkjob", "--engine", "handoff", "--worker", "neon",
+                    "--lane", "motion", "--focus", "Kronos5.html",
+                    "--cwd", str(self.work), "--task", "Build piece",
+                    "--require", "ok=true", "--refs", str(link),
+                ])
 
     def test_agy_setup_and_teardown_commands(self):
         state = self.root / "job-state"

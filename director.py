@@ -64,8 +64,9 @@ def init(a,folder):
     refs=[]
     seen_refs=set()
     for raw_ref in getattr(a,"refs",[]) or []:
-        rp=Path(raw_ref).resolve(strict=True)
-        need(rp.is_file() and not rp.is_symlink(),"--refs must point to an ordinary file")
+        given=Path(raw_ref)
+        need(not given.is_symlink() and given.is_file(),"--refs must point to an ordinary file")
+        rp=given.resolve(strict=True)
         if str(rp) not in seen_refs:
             seen_refs.add(str(rp))
             refs.append({"path":str(rp),"sha256":digest(rp),"bytes":rp.stat().st_size})
