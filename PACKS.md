@@ -14,6 +14,8 @@ python -B -m unittest -v test_packs
 
 The first command downloads a missing mirror from the public GitHub API and raw content service. With a mirror in place, all three commands work offline. No credentials or external Python dependencies are needed. A GitHub rate limit or interrupted fetch leaves the previous mirror untouched. If a check reports drift, keep your changed tree, move it aside under a different name and restore the locked version. Compare local changes before adopting a new version.
 
+Set `GITHUB_TOKEN` or `GH_TOKEN` when the network refuses an anonymous Git tree request. Both installers send the token on that request only, keep it out of every message and leave the downloaded content pinned by the lock.
+
 The installer checks each incoming file against its Git blob ID, rejects symlinks and unexpected paths, then compares the file count, total bytes and SHA-256 manifest against the lock before moving staged files into place. The manifest covers sorted pairs of POSIX relative path and SHA-256 of raw file bytes, serialized as compact ASCII JSON. Avoid text line-ending conversion when copying an installed tree between hosts.
 
 ## Route the work

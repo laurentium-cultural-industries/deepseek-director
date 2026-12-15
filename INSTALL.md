@@ -50,6 +50,19 @@ node test-web.cjs
 
 4. Run `node full/prepare.mjs --install`, then `node full/build.mjs` and `node full/browser.mjs`. Open `Open-Director.cmd` for the complete editor. See [EVE.md](EVE.md) for the server and the SDK test. For a separate compatible plugin client load `.state/director-plugin` or merge `.state/director.mcp.json` for MCP alone. Review absolute paths and avoid duplicate server names. See [native authentication](GUIDE.md#native-authentication) to choose a dsh account or API key. None of the checks above require a paid model.
 
+## Agent skills plugin
+
+The supervisor reads [pstack](https://github.com/cursor/plugins/tree/main/pstack), Lauren Tan's MIT-licensed engineering skills, beside the Director runbook. It is vendored from `cursor/plugins` at commit `c49a83a23da9d0c91acaa9be218beeee1708e908`, the 0.15.51 release, into `.state/plugins/pstack`, which Git ignores. Fetch that one directory and keep a `PIN.txt` beside it.
+
+```sh
+git clone --filter=blob:none --no-checkout --depth 1 https://github.com/cursor/plugins.git <temp>
+git -C <temp> sparse-checkout set pstack
+git -C <temp> checkout c49a83a23da9d0c91acaa9be218beeee1708e908
+cp -a <temp>/pstack/. .state/plugins/pstack/
+```
+
+A host that manages its own plugins installs the published copy instead: `/add-plugin pstack` in Cursor, or `/plugin marketplace add cursor/plugins` then `/plugin install pstack@cursor-plugins` in Claude Code, which namespaces the skills as `/pstack:poteto-mode`. The vendored tree is instruction data only. Installation runs nothing from it, and the pin, not the directory, decides which revision is in use. Confirm a licence before redistributing a copy.
+
 ## Portability and undo
 
 Eve Harness is installed from the [existing Vercel kit](https://verstak-eve-harness.vercel.app/harness/eve-kit.zip) checked on 15 December, pinned by SHA-256 in `eve_install.py`. Mix is built from a Git archive of the Verstak tools/eve subtree. An upstream kit change stops setup for review. The generated harness data is written to the isolated copy. Keep its local package locks. Community trees retain their own notices. Confirm licence and usage rights when distributing a new component or production film.
