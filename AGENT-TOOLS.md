@@ -2,6 +2,10 @@
 
 [Open Director](https://director-agent-tools.funnyhistory.chatgpt.site) · [A real run](studies/loom) · [Full team workflow](GUIDE.md) · [Learning](LEARNING.md)
 
+## Send a job as one file
+
+Open the [public toolkit](https://laurentium-director.vercel.app) and choose **Brief an agent**. Fill in the assignment and choose **Save HTML with job**. Anyone receiving the file can read that brief near the top, even without a browser. **Download HTML** makes a blank copy. **Save job.json** produces just the data. The offline page includes window.Director and registers the three actions in browsers that support WebMCP. The host model, credentials and local runtime remain separate.
+
 ## Three ways in
 
 | Environment | What it can do |
