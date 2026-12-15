@@ -1,0 +1,1 @@
+Frames 395–455. Pull out enough to show the full rotating paper sculpture against black for a beat. Preserve the orange travelling stripe. At the brand lockup use three diagonal red blades matching Director, with generous clear space before the wordmark. Keep the clean final hold.

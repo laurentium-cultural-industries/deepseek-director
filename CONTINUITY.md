@@ -33,3 +33,23 @@ Any of these flags enables the measurements. Without them the ordinary proof wor
 | `seam` | Compares the last frame to the first. The jump is flagged when the average change exceeds the larger of 1 and four times the median local change across up to eight adjacent transitions per end. The `--loop` gate rejects this jump, clips shorter than three frames and clips with only one unique decoded frame. |
 
 Each change is the mean absolute difference over all RGB channels on a scale of 0–255. FFmpeg area-scales every frame to 64 × 36 for this comparison. Allow temporary disk space of 6,912 bytes per frame. The exact hold test uses the original decoded hashes at full resolution. The seam and quiet thresholds are review heuristics. Small local changes, changes of velocity, a duplicated endpoint, uneven playback and audio discontinuities may slip through. Review the full-resolution film with sound.
+
+## Make notes in the browser
+
+```sh
+python -B screening.py cut.mp4 --proof review-01/proof.json --out cut-review.html
+```
+
+Open the HTML locally. Use Space, arrow keys, the scrubber or thumbnails. **Compare seam** wipes between the final and first previews. Drag horizontally or focus the divider and use the arrow keys. Double-click to centre it. Choose **Back to cut** to add a note. Up to eight notes fit within a shared 1,024-byte correction. Add each note before moving on. Save before closing. No network or model is required.
+
+All frames are included for cuts of at most 360 frames. Longer cuts use up to 360 sampled frames, retaining the seam and edges of the reported long holds. The player uses downscaled JPEGs, source frame numbers and presentation times. It omits sound. The proof and original movie remain authoritative.
+
+**Save notes for agent** downloads a JSON file. Read the actual correction before sharing, especially if someone else made the notes. Substitute your downloaded filename below. The first command only previews it. Pick either steer for a live assignment or resume after delivery. Resume may use the original model account.
+
+```sh
+python -B screening.py cut.mp4 --notes notes.json
+python -B director.py steer JOB --notes notes.json cut.mp4
+python -B director.py resume JOB --notes notes.json cut.mp4
+```
+
+The importer checks the source hash and frame count and rejects repeated or out-of-range frames. You choose the job. The hash binds the film to the notes, not the film to a particular agent. The correction consists of the short hash, frame numbers and your text. Handoff workers still need their host to tell them to check STEER.md.

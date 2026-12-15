@@ -26,3 +26,9 @@ For a started job, `watch`, `status` and `next` include a `context` object. Its 
 `warning` turns on at `warn_tokens`, initially 48,000 for new focused jobs and 120,000 for teams. Set `DIRECTOR_CONTEXT_WARN_TOKENS` to a positive whole number in the supervisor terminal to change it. Invalid values fall back to the job default. This is a local advisory threshold. A pending relay comes first. If the agent needs direction, keep the same session and give one brief summary of progress, blockers and the next edit. Director leaves history intact.
 
 `session_ref` is a short fingerprint for correlating snapshots. It cannot resume a job. Director resumes by job ID. The watcher withholds raw session IDs, prompts, reasoning, tool arguments, review notes and gate commands. It checks the launcher's local PID, which may be reused, and the event file's modification time. A live launcher alone says nothing about its child's progress. The watcher never starts, stops, approves, accepts or removes locks.
+
+## Corrections in 3.2
+
+Native and handoff jobs use one active correction of up to 1,024 UTF-8 bytes. Each new steer replaces the old one, so repeat any outstanding change that is absent from the original brief. Previous versions are archived under the job’s steers folder outside the worker’s active note. Long corrections fail before replacement. At native resume the previous note is archived and the current instruction travels in the resumed message. The host delivers a handoff correction to the same worker. mdl retains its own text steering behaviour.
+
+Use [frame notes](CONTINUITY.md) for film corrections. The size limit applies to a correction. The original brief, model session and tool results have separate budgets. Handoff jobs supply no model or cost telemetry. Watch follows the assignment ledger. Its idle warning is a reason to check an external render, not proof that a process has stopped.

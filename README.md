@@ -4,6 +4,14 @@ Move one idea from an interactive site into a frame-accurate film. Pick a design
 
 **[Download the private release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest)** · [Eve editor](EVE.md) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skills](PACKS.md) · [Rendering](ENGINES.md) · [Learning](LEARNING.md)
 
+## Director 3.2 · Folio
+
+**[Watch Folio](https://github.com/laurentium-cultural-industries/deepseek-director/releases/download/v3.2.0/Folio.mp4)** · [Rebuild the film and score](studies/folio) · [Run an existing agent](HANDOFF.md) · [Review a film](CONTINUITY.md)
+
+Director now supports a worker you already have in a shared worktree. In this release two Codex agents made the 24-second film and its music. DeepSeek Flash wrote the thumbnail selector for the offline review page. A separate Codex job built the draggable loop comparison. The supervisor assembled the player and tested both components.
+
+Download Folio-Review.html alongside the movie. Scrub to a frame, add a short correction and save the notes. Director checks the movie hash before routing the correction. Native and handoff jobs now reread only the latest correction. A learning candidate needs a changed deliverable after rejection.
+
 ## Director 3.1 · Iris
 
 Open **Iris.html** in the [release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest). Press 1, 2 or 3 to change the finish and drag the timeline to inspect the motion. The [original DeepSeek code and run measurements](studies/iris) accompany the film.
