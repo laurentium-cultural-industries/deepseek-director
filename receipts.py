@@ -115,8 +115,34 @@ def evidence(j,items,scope):
                 need(r["comparison_requested"] and r["compare"]["mismatch_frames"]==0,"Independent repeat render required")
         need(key in required and key not in found,"Unexpected or duplicate proof")
         found[key]={"report":str(path.resolve()),"sha256":digest(path),"artifact":r.get("source_sha256")}
+        if preset!="web":
+            found[key].update(movie=str(source.resolve()),overview=digest(path.parent/"overview.png"))
     need(set(found)==required,"Missing proof for "+str(sorted(required-set(found))))
     return found
+
+def checked_gate(folder,name,argv,scope):
+    dirs=sorted((folder/"checks"/name).glob("*"))
+    need(dirs,"Missing gate "+name)
+    latest=dirs[-1]
+    receipt=latest/"receipt.json"
+    data=receipt.read_bytes()
+    g=json.loads(data)
+    need(g["argv"]==argv and g["scope"]==scope and g["stable"] is True and g["code"]==0 and
+         digest(latest/"output.log")==g["sha256"],"Failed, stale or edited gate "+name)
+    return hashlib.sha256(data).hexdigest()
+
+def check_review(folder,j,review,scope):
+    """Re-open the latest gate logs, screenshots and original exports before reuse."""
+    need(review["decision"]=="accept" and review["opened"] is True and review["scope"]==scope,
+         "Review no longer applies")
+    gates={name:checked_gate(folder,name,argv,scope) for name,argv in j["gates"].items()}
+    need(gates==review["gates"],"Gate superseded since review")
+    items=[]
+    for proof in review["proofs"].values():
+        report=Path(proof["report"])
+        need(digest(report)==proof["sha256"],"Proof changed")
+        items.append((report,Path(proof["movie"]) if proof.get("movie") else None))
+    need(evidence(j,items,scope)==review["proofs"],"Evidence changed since review")
 
 def sign(folder,j,run,reviewer,note,items,observed,revise=False):
     need(reviewer.strip() and note.strip(),"Name reviewer and describe the observation")
@@ -125,15 +151,7 @@ def sign(folder,j,run,reviewer,note,items,observed,revise=False):
     if not revise:
         need(observed,"Open the final artifact or diff, then attest with --opened")
         scope=boundary(j,run)
-        gates={}
-        for name,argv in j["gates"].items():
-            dirs=sorted((folder/"checks"/name).glob("*"))
-            need(dirs,"Missing gate "+name)
-            latest=dirs[-1]
-            g=read(latest/"receipt.json")
-            need(g["argv"]==argv and g["scope"]==scope and g["stable"] and g["code"]==0 and
-                 digest(latest/"output.log")==g["sha256"],"Failed, stale or edited gate "+name)
-            gates[name]=digest(latest/"receipt.json")
+        gates={name:checked_gate(folder,name,argv,scope) for name,argv in j["gates"].items()}
         proofs=evidence(j,items,scope)
         need(scope==boundary(j,run),"Changed during review")
         rec.update(scope=scope,proofs=proofs,gates=gates,opened=True)

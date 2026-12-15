@@ -7,7 +7,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from hermes_rank import CatalogEntry, _corpus_stats, _tokenize, search_catalog
-from receipts import digest, need, read, stamp, write
+from receipts import boundary, check_review, digest, need, read, stamp, write
 
 
 def _base():
@@ -113,6 +113,10 @@ def approve(key, holdout, reviewer, note, checked_exception=False):
          and holdout != data["source"], "Use a different job")
     target = _base() / holdout
     j, docs, a = _accepted(target)
+    run = (target / "native" if j["engine"] == "native" else
+           Path(os.getenv("LCI_RUNS", "/workspace/model-delegate/runs")) / holdout)
+    need(not (target / "start.lock").exists(), "Holdout session operation in progress")
+    check_review(target, j, a, boundary(j, run))
     need(j["lane"] == data["lane"] and data["session"] != a["scope"]["session"],
          "Use a separate session in the same lane")
     need(datetime.fromisoformat(j["created"]) >= datetime.fromisoformat(staged)

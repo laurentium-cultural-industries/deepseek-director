@@ -87,6 +87,15 @@ class LearnTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.approve()
 
+    def test_holdout_reopened_after_acceptance(self):
+        self.holdout()
+        with (self.w.run / "events.jsonl").open("a") as f:
+            for row in [*fixture.RESUME,fixture.FINAL,fixture.EXIT]:
+                print(json.dumps(row).replace('"lead"','"holdout"'),file=f)
+        with self.assertRaises(ValueError):
+            self.approve()
+        self.assertEqual(learn.recall("selector","code"),[])
+
     def test_gate_tampering(self):
         self.holdout()
         next((self.w.job / "checks").rglob("output.log")).write_text("changed")

@@ -103,6 +103,54 @@ class Workflow(unittest.TestCase):
             for x in [*RESUME,FINAL,EXIT]: print(json.dumps(x),file=f)
         with self.assertRaises(ValueError): self.go(*self.accept,"--opened")
 
+    def test_acceptance_after_later_gate(self):
+        self.fake()
+        self.go(*self.check)
+        self.go(*self.accept,"--opened")
+        self.assertEqual(self.go("next","cut")["action"],"review_recorded")
+        latest=self.job/"checks"/"diff"/"9999999999999999999"
+        latest.mkdir()
+        self.assertEqual(self.go("next","cut")["commands"],[self.check])
+        old=next(latest.parent.glob("*/receipt.json"))
+        rec=read(old)
+        (latest/"output.log").write_bytes(old.with_name("output.log").read_bytes())
+        (latest/"receipt.json").write_text(json.dumps(dict(rec,code=1)))
+        self.assertEqual(self.go("next","cut")["action"],"run_checks")
+        (latest/"receipt.json").write_text(json.dumps(dict(rec,at="later")))
+        self.assertEqual(self.go("next","cut")["action"],"open_for_review")
+
+    def test_movie_rechecked_after_review(self):
+        self.fake()
+        j=read(self.job/"job.json")
+        j.update(preset="free",cuts=["free"])
+        (self.job/"job.json").write_text(json.dumps(j))
+        self.go(*self.check)
+        clip=self.root/"film.mp4"
+        clip.write_bytes(b"first")
+        (self.root/"overview.png").write_bytes(b"proof")
+        report=self.root/"proof.json"
+        report.write_text(json.dumps(dict(ok=True,failures=[],preset="free",source_sha256=digest(clip),
+            decoded_frames=2,inspected_at="2026-04-01T00:00:00Z")))
+        self.go(*self.accept,"--opened","--film",str(report),str(clip))
+        self.assertEqual(self.go("next","cut")["action"],"review_recorded")
+        clip.write_bytes(b"replacement")
+        self.assertEqual(self.go("next","cut")["action"],"open_for_review")
+
+    def test_session_writer_lock(self):
+        self.fake()
+        lock=self.job/"start.lock"
+        lock.touch()
+        with patch.object(d,"mdl") as m:
+            with self.assertRaisesRegex(ValueError,"operation in progress"):
+                self.go("resume","cut","repair")
+            (self.run/"status").write_text("running")
+            with self.assertRaisesRegex(ValueError,"operation in progress"):
+                self.go("steer","cut","--hard","stop duplicate")
+            m.assert_not_called()
+            self.go("steer","cut","leave existing render running")
+            m.assert_called_once()
+            self.assertTrue(lock.exists())
+
     def test_relay(self):
         self.fake()
         (self.run/"requests/1.json").write_text('{"kind":"approval"}')

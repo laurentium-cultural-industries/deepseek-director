@@ -6,6 +6,7 @@ import catalog
 from direction import HERE, LANES, PROJECTS, brief, foundry
 from library_index import search
 from receipts import boundary, digest, gate, need, norm, read, sign, stamp, write
+from receipts import checked_gate, check_review
 from telemetry import summary
 
 BASE = Path(os.getenv("DIRECTOR_STATE",HERE/".state")).resolve()
@@ -170,17 +171,21 @@ def dispatch(folder,j,run):
     if last.get("decision")=="revise" and last.get("cycle")==s["cycles"]:
         return dict(choice,action="repair",instruction=last["note"],route="resume "+job)
     current=boundary(j,run)
-    if last.get("scope")==current:
-        return dict(choice,action="review_recorded",receipt=str(docs[-1]),
-                    instruction="Historical acceptance. Recheck the artifact before external use.")
+    invalid=(OSError,ValueError,KeyError,TypeError,AttributeError)
+    if last.get("decision")=="accept" and last.get("scope")==current:
+        try:
+            check_review(folder,j,last,current)
+        except invalid:
+            choice["advice"]="Evidence changed or a check was superseded. Review the current output again."
+        else:
+            return dict(choice,action="review_recorded",receipt=str(docs[-1]),
+                        instruction="Historical acceptance. Recheck the artifact before external use.")
     outstanding=[]
     for name,argv in j["gates"].items():
-        dirs=sorted((folder/"checks"/name).glob("*"))
-        if dirs and (dirs[-1]/"receipt.json").is_file():
-            receipt=read(dirs[-1]/"receipt.json")
-            if (receipt["scope"]==current and receipt["stable"] and receipt["code"]==0
-                and receipt["sha256"]==digest(dirs[-1]/"output.log")): continue
-        outstanding.append(["gate",job,name,"--",*argv])
+        try:
+            checked_gate(folder,name,argv,current)
+        except invalid:
+            outstanding.append(["gate",job,name,"--",*argv])
     return dict(choice,action="run_checks" if outstanding else "open_for_review",
                 commands=outstanding,preset=j["preset"],target=j.get("url") or j["cuts"],
                 report=str(run/"result.md"),instruction="Open the real output before accepting.")
@@ -260,10 +265,17 @@ def main(argv=None):
     j=read(folder/"job.json")
     need(a.job==j["id"],"Job identity mismatch")
     run=run_dir(folder,j)
-    if c=="start":
+    if c in ("start","resume") or (c=="steer" and a.hard):
         lock=folder/"start.lock"
-        with lock.open("x"): pass
-        try: return cmd_start(folder,j,run)
+        try:
+            write(lock,dict(pid=os.getpid(),action=c,at=stamp()))
+        except FileExistsError as exc:
+            raise ValueError("Session operation in progress. Check status and start.lock before retrying.") from exc
+        try:
+            if c=="start": return cmd_start(folder,j,run)
+            need(run.is_dir(),"Job has not started")
+            need(a.message.strip(),"Empty steer")
+            return guide(folder,j,run,c,a.message,c=="steer")
         finally: lock.unlink(missing_ok=True)
     if c=="next": return emit(dispatch(folder,j,run))
     if c=="status":
@@ -280,7 +292,7 @@ def main(argv=None):
         need(j["engine"]=="mdl","Use foreground process controls or Git for native")
         return mdl(c,a.job)
     if c=="answer": return answer(folder,j,run,a.number,a.file)
-    if c in ("steer","resume"):
+    if c=="steer":
         need(a.message.strip(),"Empty steer")
         return guide(folder,j,run,c,a.message,getattr(a,"hard",False))
     if c=="gate":
@@ -294,7 +306,7 @@ def main(argv=None):
         need(rows and rows[-1][1]["decision"]=="accept","Record acceptance after repair first")
         rejects=[(p,x) for p,x in rows if x["decision"]=="revise"]
         need(rejects,"Need a revision and subsequent acceptance")
-        need(rows[-1][1]["scope"]==boundary(j,run),"Stale acceptance")
+        check_review(folder,j,rows[-1][1],boundary(j,run))
         now=stamp()
         lesson=dict(id=f"director-{a.job}-{time.time_ns()}",date=now[:10],project=j["lane"],
             symptom=rejects[-1][1]["note"],cause=a.cause,fix=a.fix,rule=a.rule,
