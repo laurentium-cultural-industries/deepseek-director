@@ -6,6 +6,7 @@ examples/
 *.log
 .env*
 .creative/
+.agents/
 fixture-*/
 node_modules/
 dist/
