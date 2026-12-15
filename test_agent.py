@@ -18,6 +18,8 @@ class TestPort(unittest.TestCase):
     def test_lifecycle(self):
         a=agent.call("director_start",self.job)
         self.assertEqual(a,agent.call("director_start",dict(self.job,schema="director.job/1")))
+        with self.assertRaisesRegex(ValueError,"Nothing delivered for cycle 1. Call director_deliver"):
+            agent.call("director_check",self.key)
         with self.assertRaises(ValueError): agent.call("director_start",dict(self.job,task="Other"))
         agent.invoke("steer",self.job["id"],"Reduce the spacing")
         with self.assertRaises(ValueError): self.submit(a["token"],source="[0]")
