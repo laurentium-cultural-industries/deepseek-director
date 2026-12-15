@@ -34,6 +34,22 @@ The local tools are deliberately narrow. Each new assignment gets an empty Git r
 
 Use `director_start` with a packet, then `director_next` for an edit token. Submit the entire source and a short note through `director_deliver`. An edit, resume or changed correction invalidates an old token. A host that edited the file itself should read a fresh token and omit the source. Use `director_check` for the fixed gate. [Worker instructions](plugin/skills/director-worker/SKILL.md) cover the exact sequence.
 
+## Supervise over MCP
+
+A supervising host without a shell can run the review loop through a second stdio entry, `python -B agent.py serve --supervisor`. It serves only director_init, director_status, director_gate, director_review and director_resume. The worker entry keeps the four worker actions. Give each host only the entry for its role.
+
+```json
+{"mcpServers":{"director-supervisor":{"command":"python","args":["-B","C:\\Director\\agent.py","serve","--supervisor"],
+ "env":{"DIRECTOR_STATE":"C:\\Director-state","DIRECTOR_ROOTS":"D:\\LCI-Render","DIRECTOR_GATE_FILE":"D:\\LCI-Render\\approved-gates.json"}}}}
+```
+
+- DIRECTOR_ROOTS lists the folders that path arguments may name, separated like PATH. With it unset every path is refused.
+- DIRECTOR_GATE_FILE maps a gate name to its exact argument list, such as {"test":["node","--test"]}. director_init records approved gates by name. director_gate runs a recorded gate only while the file still lists the same list. The fixed structural check of a worker-port job needs no entry.
+- A gate runs in a child process with only PATH, HOME, locale and temp variables, and stops after 900 s. Service keys in the server's environment stay out of worker-edited code.
+- director_init opens handoff jobs only. Native and mdl launches, steering, lessons and proof capture stay on the CLI. Accept still needs opened true and any web or film proof the lane requires.
+
+[studies/supervisor/rpc_proof.py](studies/supervisor/rpc_proof.py) starts the server and shows one allowed and one refused call.
+
 ## Use an external worker or run Codex directly
 
 On a trusted machine with Git, Python 3.12+ and Node, this prepares a real assignment without any model request.
