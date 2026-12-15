@@ -29,11 +29,13 @@ class Screening(unittest.TestCase):
         s=self.check()
         self.assertTrue(s.endswith("F0001  Soften the shadow\nF0004  Raise the baseline"))
         self.movie.write_bytes(b"revised")
-        with self.assertRaises(ValueError):self.check()
+        with self.assertRaisesRegex(ValueError,"Notes are for sha256 "+self.obj["source_sha256"][:12]+".* is "+digest(self.movie)[:12]):
+            self.check()
 
     def test_wrong_counts_duplicates_and_invalid_text(self):
         self.obj["frames"]=6
-        with self.assertRaises(ValueError):self.check()
+        with self.assertRaisesRegex(ValueError,"Notes cover 6 frames but clip.mp4 decodes to 5 .*sha256 "+self.obj["source_sha256"][:12]):
+            self.check()
         self.obj["frames"]=5
         for n,t in [(5,"ok"),(-1,"ok"),(True,"ok"),(1,"duplicate"),(3,"  "),(3,"长"*340)]:
             self.obj["notes"][0]=dict(frame=n,note=t)

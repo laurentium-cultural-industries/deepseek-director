@@ -36,10 +36,15 @@ def import_notes(file, movie):
     need(file.stat().st_size <= 16384, "Use a Director notes JSON file up to 16 KiB")
     obj = read(file)
     sha = digest(movie)
-    need(isinstance(obj,dict) and obj.get("format")==FORMAT and obj.get("source_sha256")==sha,
-         "Wrong cut or unknown note format")
+    need(isinstance(obj,dict) and obj.get("format")==FORMAT,"Unknown note format. Expected "+FORMAT)
+    noted = str(obj.get("source_sha256"))[:12]
+    need(obj.get("source_sha256")==sha,
+         f"Notes are for sha256 {noted} but {movie.name} is {sha[:12]}. Pass the cut the notes were written on.")
     count = len(proof.pts(movie.resolve()))
-    need(obj.get("frames")==count and count>0 and digest(movie)==sha,"Film changed or frame count differs")
+    need(obj.get("frames")==count and count>0,
+         f"Notes cover {obj.get('frames')} frames but {movie.name} decodes to {count} (sha256 {sha[:12]}). "
+         "Set frames to the decoded count or rewrite the notes on this cut.")
+    need(digest(movie)==sha,f"{movie.name} changed while reading the notes. Retry once it is written.")
     return message(sha,obj["notes"],count)
 
 
