@@ -92,6 +92,16 @@ def rank(lane, candidates):
     return sorted(rows,key=lambda row:-row['score'])
 
 
+def basis(lane, ranking):
+    """Say why the top candidate won, so a tie never passes for a measured preference."""
+    if not any(row['accepted'] or row['revised'] for row in ranking):
+        return f'no first reviews in lane {lane}; tie broken by candidate order'
+    top = ranking[0]['score']
+    if len(ranking) > 1 and ranking[1]['score'] == top:
+        return f'first-review scores tied at {top:.2f}; tie broken by candidate order'
+    return f'first-review score {top:.2f}' + (f" over {ranking[1]['score']:.2f}" if len(ranking) > 1 else '')
+
+
 def dispatch(packet, candidates, mode='preview'):
     agent.validate('director_start', packet)
     need(mode in ('preview','start','run'), 'Invalid operation')
@@ -109,10 +119,12 @@ def dispatch(packet, candidates, mode='preview'):
         need(plan['candidate'] in candidates and plan['request']==packet,
              'The existing job uses a different request or candidate')
         selected = plan['candidate']
+        why = 'pinned by the existing route'
     else:
         selected = ranking[0]['candidate']
+        why = basis(packet['lane'], ranking)
     worker,model = split(selected)
-    result = dict(id=job, selected=selected, ranking=ranking, action='preview')
+    result = dict(id=job, selected=selected, basis=why, ranking=ranking, action='preview')
     if mode=='preview':
         return result
     assignment = dict(packet, worker=worker)

@@ -134,7 +134,39 @@ def hold_range(value):
     return [int(first), int(last)]
 
 
-def continuity(base, errors, wrap, allowed=(), max_hold=None, loop=False):
+# Pop then hold: a burst of POP_FRAMES transitions whose total RGB MAE (64x36) is at least
+# POP_MIN_BURST and over RATIO times the median motion of POP_CONTEXT transitions on each
+# side, skipping POP_GAP next to the burst. POP_FLOOR keeps a still context from dividing by ~0.
+POP_FRAMES, POP_GAP, POP_CONTEXT, POP_FLOOR, POP_MIN_BURST = 4, 2, 10, 0.2, 6.0
+
+
+def pops(errors, ratio):
+    """Flag short bursts of change that sit far above the motion around them, one per cluster."""
+    first = POP_GAP + POP_CONTEXT
+    last = len(errors) - POP_FRAMES - POP_GAP - POP_CONTEXT
+    if last < first:
+        raise ValueError(f"pop check needs at least {first + POP_FRAMES + POP_GAP + POP_CONTEXT + 1} frames")
+    worst, peaks = None, []
+    for i in range(first, last + 1):
+        burst = sum(errors[i:i+POP_FRAMES])
+        after = i + POP_FRAMES + POP_GAP
+        around = median(errors[i-first:i-POP_GAP] + errors[after:after+POP_CONTEXT])
+        hit = dict(frames=[i, i+POP_FRAMES], ratio=round(burst / (POP_FRAMES*max(around, POP_FLOOR)), 2),
+                   burst_mae=round(burst, 3), context_mae=round(around, 3))
+        if worst is None or hit["ratio"] > worst["ratio"]:
+            worst = hit
+        if burst >= POP_MIN_BURST and hit["ratio"] > ratio:
+            if peaks and i - peaks[-1]["frames"][0] <= POP_FRAMES:
+                if hit["ratio"] > peaks[-1]["ratio"]:
+                    peaks[-1] = hit
+            else:
+                peaks.append(hit)
+    return dict(max_ratio=ratio, burst_frames=POP_FRAMES, gap_frames=POP_GAP, context_frames=POP_CONTEXT,
+                context_floor_mae=POP_FLOOR, min_burst_mae=POP_MIN_BURST,
+                flagged=peaks[:8], worst=worst)
+
+
+def continuity(base, errors, wrap, allowed=(), max_hold=None, loop=False, max_pop=None):
     """Transition i joins frames i and i+1. Suppress only transitions inside a planned hold."""
     count = len(base)
     if not count or len(errors) != count - 1:
@@ -169,10 +201,13 @@ def continuity(base, errors, wrap, allowed=(), max_hold=None, loop=False):
                 edge_median=None if typical is None else round(typical, 6),
                 limit_mae=None if limit is None else round(limit, 6),
                 outlier=None if limit is None else wrap > limit)
-    return dict(allowed_holds_inclusive=list(allowed), max_hold_frames=max_hold, require_loop=loop,
-                exact_holds=dict(**summary(holds), exceeding_limit=exceeding),
-                near_static=dict(**summary(slow), limit_mae=quiet_limit, min_frames=min_frames),
-                seam=seam)
+    report = dict(allowed_holds_inclusive=list(allowed), max_hold_frames=max_hold, require_loop=loop,
+                  exact_holds=dict(**summary(holds), exceeding_limit=exceeding),
+                  near_static=dict(**summary(slow), limit_mae=quiet_limit, min_frames=min_frames),
+                  seam=seam)
+    if max_pop is not None:
+        report["pops"] = pops(errors, max_pop)
+    return report
 
 
 def sheets(src, out, preset, times, motion=None):
@@ -320,12 +355,15 @@ def inspect(a, r):
             fail("presentation timestamps differ")
         if digest(other) != sha:
             fail("comparison changed during inspection")
-    if a.continuity or a.loop or a.max_hold_frames is not None or a.allow_hold:
+    if a.continuity or a.loop or a.max_hold_frames is not None or a.allow_hold or a.max_pop is not None:
         allowed = list(a.allow_hold)
         if a.preset == "one-turn" and len(base) >= 2700 and [2640, 2699] not in allowed:
             allowed.append([2640, 2699])
         errors, wrap = rgb_motion(src, a.out, len(base))
-        motion = r["continuity"] = continuity(base, errors, wrap, allowed, a.max_hold_frames, a.loop)
+        motion = r["continuity"] = continuity(base, errors, wrap, allowed, a.max_hold_frames, a.loop, a.max_pop)
+        for hit in motion.get("pops", {}).get("flagged", []):
+            fail("pop then hold at frames {}-{}: {} frames of change {}x the motion around it, over {}".format(
+                 *hit["frames"], POP_FRAMES, hit["ratio"], a.max_pop))
         holds = motion["exact_holds"]
         if holds["exceeding_limit"]:
             a1, b1 = holds["longest_inclusive"][0]
@@ -356,7 +394,11 @@ def main(argv=None):
                    help="fail on more than N identical frames in a row, enables continuity")
     p.add_argument("--allow-hold", type=hold_range, action="append", default=[], metavar="START-END",
                    help="ignore a planned inclusive frame range, repeatable, enables continuity")
+    p.add_argument("--max-pop", type=float, metavar="RATIO",
+                   help=f"fail on a {POP_FRAMES}-frame burst over RATIO times the surrounding motion, enables continuity")
     a = p.parse_args(argv)
+    if a.max_pop is not None and not (a.max_pop > 1 and math.isfinite(a.max_pop)):
+        p.error("--max-pop requires a finite RATIO above 1")
     if a.max_hold_frames is not None and a.max_hold_frames < 1:
         p.error("--max-hold-frames requires a positive frame count")
     if len(a.allow_hold) > 16:

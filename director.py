@@ -185,6 +185,16 @@ def guide(folder,j,run,action,msg,hard=False):
         emit(replace(run,msg))
     return 0
 
+INVALID=(OSError,ValueError,KeyError,TypeError,AttributeError)
+
+def stale_acceptance(folder,j,path,current):
+    """Return why the latest acceptance no longer holds, or None while it still does."""
+    try:
+        check_review(folder,j,read(path),current)
+    except INVALID as exc:
+        return f"Acceptance {path.name} no longer holds: {exc}. Review the current output again."
+    return None
+
 def dispatch(folder,j,run,*,snapshot=None,stall_seconds=300):
     """One screen for a supervising bot. Inspection only. Never spend, approve or launch."""
     job=j["id"]
@@ -225,20 +235,17 @@ def dispatch(folder,j,run,*,snapshot=None,stall_seconds=300):
         except (ValueError,OSError) as exc:
             return dict(choice,action="investigate",reasons=[str(exc)],can_resume=bool(s["session"]))
     current=boundary(j,run)
-    invalid=(OSError,ValueError,KeyError,TypeError,AttributeError)
-    if last.get("decision")=="accept" and last.get("scope")==current:
-        try:
-            check_review(folder,j,last,current)
-        except invalid:
-            choice["advice"]="Evidence changed or a check was superseded. Review the current output again."
-        else:
+    if last.get("decision")=="accept":
+        stale=stale_acceptance(folder,j,docs[-1],current)
+        if not stale:
             return dict(choice,action="review_recorded",receipt=str(docs[-1]),
                         instruction="Historical acceptance. Recheck the artifact before external use.")
+        choice["stale_acceptance"]=stale
     outstanding=[]
     for name,argv in j["gates"].items():
         try:
             checked_gate(folder,name,argv,current)
-        except invalid:
+        except INVALID:
             outstanding.append(["gate",job,name,"--",*argv])
     return dict(choice,action="run_checks" if outstanding else "open_for_review",
                 commands=outstanding,preset=j["preset"],target=j.get("url") or j["cuts"],
@@ -377,6 +384,11 @@ def main(argv=None):
             latest=read(reviews[-1])
             s["last_historical_decision"]=latest["decision"]
             s["review_file"]=str(reviews[-1])
+            if latest["decision"]=="accept":
+                try: stale=stale_acceptance(folder,j,reviews[-1],boundary(j,run))
+                except INVALID as exc: stale=f"Acceptance {reviews[-1].name} cannot be rechecked: {exc}"
+                s["last_review_holds"]=not stale
+                if stale: s["stale_acceptance"]=stale
         return emit(s)
     need(run.is_dir(),"Job has not started")
     if c in ("stop","diff"):

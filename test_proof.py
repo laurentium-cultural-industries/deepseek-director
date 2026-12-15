@@ -22,6 +22,35 @@ class ProofTests(unittest.TestCase):
         ids, _ = proof.sample_ids("demo04", 900)
         self.assertTrue({405, 486, 494, 495, 539, 540, 719, 720, 855, 856}.issubset(ids))
 
+    def test_pop_then_hold(self):
+        steady=[0.3]*60
+        popped=steady[:30]+[9.0,9.0,9.0,9.0]+steady[34:]
+        base=[str(n) for n in range(61)]
+        smooth=proof.continuity(base,steady,0.3,max_pop=20)["pops"]
+        self.assertEqual(smooth["flagged"],[])
+        r=proof.continuity(base,popped,0.3,max_pop=20)["pops"]
+        self.assertEqual([h["frames"] for h in r["flagged"]],[[30,34]])
+        self.assertEqual(r["worst"]["ratio"],30.0)
+        self.assertEqual(proof.continuity(base,popped,0.3,max_pop=40)["pops"]["flagged"],[])
+        self.assertNotIn("pops",proof.continuity(base,popped,0.3))
+        with self.assertRaises(ValueError):
+            proof.continuity(base[:20],steady[:19],0.3,max_pop=20)
+
+    def test_max_pop_on_clips(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as t:
+            d = Path(t)
+            moves = {"smooth": "20+n", "pop": "20+n/4+if(lt(n\\,30)\\,0\\,if(lt(n\\,34)\\,25*(n-29)\\,100))"}
+            for name, x in moves.items():
+                subprocess.run(["ffmpeg","-v","error","-n","-f","lavfi","-i","color=c=0x101010:size=192x108:rate=30:duration=2",
+                                "-f","lavfi","-i","color=c=white:size=24x48:rate=30:duration=2","-filter_complex",
+                                f"[0][1]overlay=x='{x}':y=30:eval=frame,noise=alls=2:allf=t,format=yuv420p",
+                                "-c:v","libx264",str(d / (name+".mp4"))],check=True)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = proof.main([str(d / (name+".mp4")),"--preset","free","--out",str(d / name),"--max-pop","20"])
+                r = json.loads((d / name / "proof.json").read_text())
+                self.assertEqual(code, int(name == "pop"))
+                self.assertEqual(len(r["continuity"]["pops"]["flagged"]), int(name == "pop"))
+
     def test_bad_input(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as t:
             d = Path(t)

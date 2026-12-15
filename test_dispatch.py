@@ -17,7 +17,9 @@ class Routing(unittest.TestCase):
         self.job=dict(id='paper',lane='code',target='panel.json',task='Make a JSON list.',worker='auto')
 
     def test_preview_and_limits(self):
-        self.assertEqual(dispatch.dispatch(self.job,['aria','artist'])['selected'],'aria')
+        preview=dispatch.dispatch(self.job,['aria','artist'])
+        self.assertEqual(preview['selected'],'aria')
+        self.assertEqual(preview['basis'],'no first reviews in lane code; tie broken by candidate order')
         self.assertFalse(director.BASE.exists())
         for choices in [[],['auto'],['aria','aria'],['codex:--other'],['agent:remote']]:
             with self.assertRaises(ValueError):
@@ -37,7 +39,12 @@ class Routing(unittest.TestCase):
         self.assertEqual(dispatch.rank('code',['aria'])[0]['revised'],1)
         self.assertEqual(dispatch.dispatch(self.job,['aria','artist'])['selected'],'aria')
         fresh=dict(self.job,id='paper-two')
-        self.assertEqual(dispatch.dispatch(fresh,['aria','artist'])['selected'],'artist')
+        ranked=dispatch.dispatch(fresh,['aria','artist'])
+        self.assertEqual(ranked['selected'],'artist')
+        self.assertEqual(ranked['basis'],'first-review score 0.50 over 0.33')
+        self.assertEqual(dispatch.dispatch(self.job,['aria','artist'])['basis'],'pinned by the existing route')
+        tied=[dict(candidate=k,accepted=1,revised=1,score=.5) for k in ('aria','artist')]
+        self.assertEqual(dispatch.basis('code',tied),'first-review scores tied at 0.50; tie broken by candidate order')
         self.assertEqual(dispatch.dispatch(dict(fresh,lane='motion'),['aria','artist'])['selected'],'aria')
         with self.assertRaises(ValueError):
             dispatch.dispatch(self.job,['artist'])

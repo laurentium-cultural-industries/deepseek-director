@@ -132,7 +132,7 @@ def call(name,a):
         return state(folder,p,path,start or a.get("includeBrief",False))
     if name=="director_check":
         current=state(folder,p,path)
-        need(current["action"] in ("run_checks","open_for_review"),"No pending submission")
+        need(current["action"] in ("run_checks","open_for_review"),f"Nothing delivered for cycle {current['cycle']}. Call director_deliver with your token first, then director_check." if current["action"]=="edit" else f"No pending submission. Job is at {current['action']}; read director_next.")
         if current["action"]=="run_checks":
             gates=read(folder/"job.json")["gates"]
             need(valid_structure_gate(gates,p["target"]),"Packet or gate changed")

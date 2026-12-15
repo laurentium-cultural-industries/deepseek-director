@@ -1,5 +1,5 @@
 """Independent supervisor receipts. No commands from worker messages or evidence."""
-import hashlib, json, os, subprocess, time
+import contextlib, hashlib, json, os, subprocess, sys, time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -71,6 +71,49 @@ def last_rejection(folder):
             return p
     return None
 
+def _try_lock(f):
+    try:
+        if os.name=="nt":
+            import msvcrt
+            msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+def _claim(root,slots):
+    for n in range(slots):
+        f=(root/f"slot-{n}.lock").open("a+b")
+        f.seek(0)
+        if _try_lock(f): return f
+        f.close()
+    return None
+
+@contextlib.contextmanager
+def gate_slot(root):
+    """Hold one of DIRECTOR_GATE_SLOTS slots while a gate runs. Unset or 0 leaves gates unlimited.
+    The lock belongs to the open file, so a crashed gate frees its slot."""
+    raw=os.environ.get("DIRECTOR_GATE_SLOTS","").strip()
+    need(raw.isdecimal() or not raw,"DIRECTOR_GATE_SLOTS must be a whole number of concurrent gates, 0 for no limit")
+    slots=int(raw or 0)
+    if not slots:
+        yield
+        return
+    root.mkdir(parents=True,exist_ok=True)
+    f=_claim(root,slots)
+    if f is None:
+        print(f"waiting for a gate slot ({slots} of {slots} busy)",file=sys.stderr,flush=True)
+        while (f:=_claim(root,slots)) is None: time.sleep(0.25)
+    with f:
+        try: yield
+        finally:
+            if os.name=="nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
+
 def gate(folder,j,run,key,argv):
     need(key in j["gates"] and argv and j["gates"][key]==argv,"Gate differs from the recorded argument list")
     before=boundary(j,run)
@@ -79,7 +122,7 @@ def gate(folder,j,run,key,argv):
     out.mkdir(parents=True,exist_ok=True)
     item=out/str(time.time_ns())
     item.mkdir()
-    with (item/"output.log").open("xb") as f:
+    with gate_slot(folder.parent/".gate-slots"),(item/"output.log").open("xb") as f:
         proc=subprocess.run(argv,cwd=j["cwd"],stdout=f,stderr=subprocess.STDOUT,shell=False)
     rec=dict(at=stamp(),scope=before,argv=argv,code=proc.returncode,
              sha256=digest(item/"output.log"),stable=before==boundary(j,run))
