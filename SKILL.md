@@ -1,6 +1,6 @@
 ---
 name: deepseek-director
-description: Run Alex's design, motion or code job through one existing DeepSeek team, inspect the visual output, and record acceptance or a specific repair.
+description: Run Lexi's design, motion or code job through one existing DeepSeek team, inspect the visual output, and record acceptance or a specific repair.
 ---
 
 # DeepSeek Director

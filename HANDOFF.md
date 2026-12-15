@@ -32,7 +32,7 @@ python -B director.py gate wipe-01 syntax -- node --check seam.js
 Read the file, run it and inspect the result. Use real observations in the note. Add a browser gate at init for interaction work. A motion lane also needs a fresh technical report and the actual film. See [the motion checks](CONTINUITY.md).
 
 ```sh
-python -B director.py review wipe-01 accept --opened --reviewer Alex --note "Dragged at phone width and compared both edges using the keyboard."
+python -B director.py review wipe-01 accept --opened --reviewer Lexi --note "Dragged at phone width and compared both edges using the keyboard."
 ```
 
 Use steer while working. Use review revise and resume for changes after delivery. Forward the correction to the same worker. Resume keeps the original brief and handoff ID. A stop closes the assignment in Director. Stop a running external process in its host too. Only the named worker's delivery and the supervisor's receipts are recorded. Token and cost fields stay unknown. A watch idle alert means the ledger is quiet. Check the live render counter before intervening.
