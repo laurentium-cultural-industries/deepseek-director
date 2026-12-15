@@ -77,6 +77,7 @@ def configure():
     STATE.mkdir(parents=True,exist_ok=True)
     rows=sources()
     import creative_mcp
+    creative_mcp.record()
     if hasattr(creative_mcp,"servers"):
         extra=creative_mcp.servers()
         if isinstance(extra,dict):
