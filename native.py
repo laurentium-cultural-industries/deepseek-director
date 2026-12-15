@@ -67,7 +67,7 @@ def route():
         api,url,key=ROUTES[name]
     else:
         raise ValueError("DIRECTOR_MODEL must be <route>:<model> with route in "+", ".join([*ROUTES,"gateway"]))
-    if not model or len(model)>120 or any(c in model for c in "\n\r'\""):
+    if not model or len(model)>120 or any(ord(c)<32 or ord(c)==127 or c in "  '\"" for c in model):
         raise ValueError("Name a model after the colon")
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", key):
         raise ValueError("DIRECTOR_MODEL_KEY_ENV must be an environment variable name")

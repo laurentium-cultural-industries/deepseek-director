@@ -63,6 +63,11 @@ class Routes(unittest.TestCase):
         ok = self.cfg(DIRECTOR_MODEL="gateway:m", DIRECTOR_MODEL_BASE_URL="http://[::1]:8000/v1")
         self.assertIn('baseURL: "http://[::1]:8000/v1"', ok)
 
+    def test_model_refuses_control_chars(self):
+        for ch in "\t\x1b\x00\x7f  ":
+            with self.subTest(ch=repr(ch)), self.assertRaises(ValueError):
+                self.cfg(DIRECTOR_MODEL="anthropic:claude" + ch + "x")
+
     def test_resume_refuses_changed_route(self):
         import json, tempfile
         from pathlib import Path
