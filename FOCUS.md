@@ -3,7 +3,7 @@
 Use a focused lead when the interface is settled and one file is missing. Use a team when multiple files, a skill library or connected tools are needed.
 
 1. In a terminal at the Director root set a real project directory, then prepare the brief. This example writes a new motion function in a separate worktree with a Git commit. The task and a small contract go into the brief. Nothing starts during preparation.
-2. Inspect the memory receipt and brief. Run start in the foreground only when ready to use the signed-in model. To use an API key, omit the account setting and provide DEEPSEEK_API_KEY through your environment.
+2. Inspect the memory receipt and brief. Run start in the foreground only when ready to use the model. Authenticate by the signed-in account, an API key through your environment, or a routed provider — see Native authentication in GUIDE.md.
 3. Run watch in a second terminal with the same state directory. After completion, use next to list the exact gates. Open the output before review.
 
 ```powershell
@@ -34,6 +34,6 @@ A focused assignment names one ordinary, top-level file. The prompt requests nat
 
 The rc.2 basic compactor uses the smaller of the ratio target and its available pressure budget. Retention is a setting for compaction. A large tool call or generation can cross the threshold before another step. These values are not hard caps. Compaction can discard detail and cause a cache miss. Keep the task contract on disk and write a short steer if a requirement drops out. The profile is saved at launch. Existing sessions, remote mdl and separate Eve agent sessions keep their own settings.
 
-Approved rules are selected once per new job. Each includes an exception. Two pairs and 1,024 UTF-8 bytes are the maximum for the entire automatic supplement. Zero matches add zero bytes. The budget excludes your explicit brief, handoffs, skill reads, provider prefix and live session history. Keep them intentional. Use `--no-memory` to omit automatic recall or choose **No automatic memory** in Prepare DeepSeek. Explicit tool lookups remain available on standard teams.
+Approved rules are selected once per new job. Each includes an exception. Two pairs and 1,024 UTF-8 bytes are the maximum for the entire automatic supplement. Zero matches add zero bytes. The budget excludes your explicit brief, handoffs, skill reads, provider prefix and live session history. Keep them intentional. Use `--no-memory` to omit automatic recall or choose **No automatic memory** in Prepare job. Explicit tool lookups remain available on standard teams.
 
 See [learning and rollback](LEARNING.md), [watch](WATCH.md) and [the Iris run](studies/iris).

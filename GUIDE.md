@@ -6,7 +6,7 @@ Start with the thing you want to see. A good first brief for this studio is *Car
 
 ## Choose the size of the job
 
-For a motion equation, shader or individual component, use [Focus](FOCUS.md). For a multi-file design use the standard team. [Watch](WATCH.md) monitors either a single native job or a group. In **Prepare DeepSeek**, choose **Approved lessons** or **No automatic memory**. Read the memory receipt before starting.
+For a motion equation, shader or individual component, use [Focus](FOCUS.md). For a multi-file design use the standard team. [Watch](WATCH.md) monitors either a single native job or a group. In **Prepare job**, choose **Approved lessons** or **No automatic memory**. Read the memory receipt before starting.
 
 ## Open the workbench
 
@@ -31,11 +31,13 @@ python -B director.py next ribbon-film
 
 **ribbon-film** is a prepared job on this desktop. Its Eve project combines the actual software-factory template, an ASCII pass, an arc motion path and the JSON-render Remotion recipe. Inspect `.state\ribbon-film\brief.md` and `.state\ribbon-film\eve\assembly.json`. The included **ribbon-film.zip** is its 41-file starter with agent, panel, plan and source records. The job has no model output. Use a new job ID for a different brief. The original review board with the Axis captures and Demo-04 frames lives at `examples\Director.html` on the desktop.
 
-## What DeepSeek does here
+## What the model does here
+
+Director is a fork of the open-source DeepSeek Harness. The harness supplies the tool loop and team runtime; which model sits in the worker seat is a route choice, and several routes need no model and no key at all (delegated subagents, an attached CLI client, a supervising lead).
 
 | Layer | Responsibility |
 |---|---|
-| DeepSeek Flash | Reads the brief and supplied visual evidence, decides which functions to call, writes code and proposes repairs. The API alias is `deepseek-flash`. Record the served model on each job. |
+| The worker model | Reads the brief and supplied visual evidence, decides which functions to call, writes code and proposes repairs. Any routed model can sit here; the bundled default is DeepSeek Flash (API alias `deepseek-flash`). Record the served model on each job. |
 | dsh | Runs the tool loop, persists a session and hosts the team. Director pins version 0.3.0-rc.2 and requests maximum reasoning effort for new native jobs. This is a studio preference. Longer deliberation costs time and does not guarantee taste. |
 | Director | Chooses the workflow, brings in a few relevant documents, sets owners, captures the launch contract and checks evidence. The supervisor opens the actual result and decides. |
 | mdl | Grok Bot's existing Linux job controller, including blocking watch, relays, hard steering and rollback. The desktop can run the separate native backend. Choose one backend per job. |
@@ -74,14 +76,14 @@ Read the returned brief and the Eve assembly. Include the exact reference and no
 
 ### Native authentication
 
-By default the native worker uses `DEEPSEEK_API_KEY` from the launching process. To use a signed-in DeepSeek Harness desktop account for a new dsh job, run the following in the same PowerShell terminal before starting it.
+The native worker authenticates by route: `DIRECTOR_MODEL` selects another provider or a local server (keyless on localhost), a signed-in account uses the flow below, and by default it uses `DEEPSEEK_API_KEY` from the launching process. No key is needed for the non-native routes (handoff, worker port, attached CLI clients). To use a signed-in DeepSeek Harness desktop account for a new dsh job, run the following in the same PowerShell terminal before starting it.
 
 ```powershell
 $env:DIRECTOR_DSH_AUTH='account'
 python -B director.py doctor --native
 ```
 
-The account mode directs the pinned dsh credential provider to its standard user store and uses the `deepseek-account` model route. The adapter passes a file path. It never reads or copies the saved credential. Account access depends on the models and usage available on that sign-in. The doctor checks profile composition. Only a real request exercises model access. The mode is recorded at launch and reused for the same session. For future jobs restore the default with `$env:DIRECTOR_DSH_AUTH='environment'`. The separate Eve AI SDK process still requires an API key. See the [headless guidance](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/bundle/headless/README.md) and [account adapter](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.2/packages/llm/llm-deepseek-account) inspected 15 December 2026.
+The account mode directs the pinned dsh credential provider to its standard user store and uses the `deepseek-account` model route. The adapter passes a file path. It never reads or copies the saved credential. Account access depends on the models and usage available on that sign-in. The doctor checks profile composition. Only a real request exercises model access. The mode is recorded at launch and reused for the same session. For future jobs restore the default with `$env:DIRECTOR_DSH_AUTH='environment'`. The separate Eve agent process authenticates on its own, with the key for whichever provider it is configured to use. See the [headless guidance](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/bundle/headless/README.md) and [account adapter](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.2/packages/llm/llm-deepseek-account) inspected 15 December 2026.
 
 Leave credentials out of briefs, source, MCP JSON and messages. With a funded real task and credentials, launch once. The native process runs in the foreground. Use a second terminal for status and steering.
 

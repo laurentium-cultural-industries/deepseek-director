@@ -62,7 +62,7 @@ export async function browserTest(url=pathToFileURL(join(base,'Director-Eve.html
    const mixed=await zip('Mix ZIP ↓')
    const project=Object.keys(mixed).find(s=>s.endsWith('harness/project.json'))
    assert.equal(JSON.parse(strFromU8(mixed[project])).lang,'fr')
-   await click('Prepare DeepSeek')
+   await click('Prepare job')
    await click('Prepare job')
    await p.getByText('Job prepared',{exact:true}).waitFor({timeout:160000})
    await p.click('#close')

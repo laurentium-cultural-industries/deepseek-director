@@ -108,6 +108,6 @@ function installDirector(){
  skill.onchange=()=>localStorage.setItem('director.skill',skill.value)
  bar.append(node('strong','Director'),node('small',desktop?'Desktop workspace':'Offline edition'),skill,button('Motion preview',showPlayer),button('Handoff ↓',handoff))
  if(desktop)bar.append(button('Mix ZIP ↓',async()=>{await save();download('eve-mix.zip',await request('mix',ref()))}),
-  button('Eve session',session),button('Prepare DeepSeek',prepareJob,'primary'))
+  button('Eve session',session),button('Prepare job',prepareJob,'primary'))
  $('.desk').before(bar)
 }

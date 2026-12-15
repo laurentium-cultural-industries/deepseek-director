@@ -30,6 +30,10 @@ def motion_path():
     return Path(os.environ.get("DIRECTOR_OPENMOTION", r"D:\VerstakPrivate\openmotion")).resolve()
 
 
+def motion_data_dir():
+    return Path(os.environ.get("DIRECTOR_MOTION_DATA_DIR", ROOT / "motion")).resolve()
+
+
 def servers():
     """Private paths only. No inherited credentials, network endpoints or npm runs."""
     js = node()
@@ -47,7 +51,7 @@ def servers():
         result[MOTION] = {
             "command": js, "args": ["--experimental-strip-types", str(om / "mcp.ts")],
             "cwd": str(om),
-            "env": {"MOTION_DATA_DIR": str(ROOT / "motion"), "OPENMOTION_TELEMETRY": "0",
+            "env": {"MOTION_DATA_DIR": str(motion_data_dir()), "OPENMOTION_TELEMETRY": "0",
                     "MOTION_TEMPLATE_SOURCE": "repository"},
         }
     return result

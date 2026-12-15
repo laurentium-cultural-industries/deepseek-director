@@ -1,9 +1,11 @@
 ---
 name: deepseek-director
-description: Run Lexi's design, motion or code job through one existing DeepSeek team, inspect the visual output, and record acceptance or a specific repair.
+description: Run Lexi's design, motion or code job through one existing agent team — any model, a signed-in account, an attached CLI client, or delegated subagents; no API key required — inspect the visual output, and record acceptance or a specific repair.
 ---
 
 # DeepSeek Director
+
+A fork and modification of the open-source DeepSeek Harness, packaged as a tool any model can drive. The name records the fork's origin, not a requirement: nothing here needs DeepSeek, or a key, unless you choose that route.
 
 Run the scripts from the directory containing this file. Keep the whole directory together. The supervisor owns direction, evidence and acceptance. Read GUIDE.md first and README.md for exact commands. Use the Eve assembly if present. Read only the selected workflow documents and accepted lessons, retaining their exceptions.
 

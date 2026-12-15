@@ -1,4 +1,4 @@
-# Motion skills for DeepSeek Director
+# Motion skills for Director
 
 On 15 December 2026 the base studio mirror contained 24 skill directories, 611 files including two upstream notices, and 4,922,094 bytes. Look under `.creative/packs/<name>/SKILL.md`. Each selected directory has its original scripts, nested references, examples and other upstream files. Load the relevant page and follow its local links on demand.
 

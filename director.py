@@ -291,7 +291,7 @@ def parser():
             p.add_argument("--repeat",action="store_true")
             p.add_argument("--selfmod",action="store_true")
         if verb in ("steer","resume"):
-            p.add_argument("message", nargs="?")
+            p.add_argument("message", nargs="*")
             p.add_argument("--file",type=Path,help="Attach a longer correction note by file path (bypasses inline 1024-byte cap)")
             p.add_argument("--notes",nargs=2,metavar=("NOTES_JSON","MOVIE"),type=Path,
                            help="Use reviewed frame notes bound to this exact film")
@@ -317,8 +317,22 @@ def parser():
     return app
 
 def main(argv=None):
+    argv=list(sys.argv[1:] if argv is None else argv)
+    if len(argv)>2 and argv[0] in ("steer","resume"):
+        # argparse cannot intermix these optionals with the message positional;
+        # hoist the known optionals after the message words so both orders parse.
+        flags,words,i=[],[],2
+        while i<len(argv):
+            t=argv[i]
+            if t=="--hard": flags.append(t); i+=1
+            elif t=="--file": flags.extend(argv[i:i+2]); i+=2
+            elif t=="--notes": flags.extend(argv[i:i+3]); i+=3
+            else: words.append(t); i+=1
+        argv=[*argv[:2],*words,*flags]
     a=parser().parse_args(argv)
     c=a.command
+    if c in ("resume","steer") and isinstance(getattr(a,"message",None),list):
+        a.message=" ".join(a.message) or None
     if c=="projects": return emit(PROJECTS)
     if c=="doctor":
         root=foundry(a.foundry)

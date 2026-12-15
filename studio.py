@@ -19,6 +19,10 @@ def sources():
                                  "env":{"EVE_HOME":str(STATE/"eve-store")}}
     if (MIX/"dist/index.js").is_file():
         settings["eve-mix"]={"command":node(),"args":[str(HERE/"eve.mjs"),"mix-mcp"]}
+    ffmpeg_server=CREATIVE/"ffmpeg/skills/ffmpeg-skill/mcp/server.py"
+    if ffmpeg_server.is_file():
+        settings["ffmpeg"]={"command":"python3","args":[str(ffmpeg_server)],
+                            "env":{"FFMPEG_SKILL_MCP_FULL":"1"}}
     return settings
 
 def extra_patch(include_director=False):
@@ -37,6 +41,8 @@ def extra_patch(include_director=False):
     if (CREATIVE/"packs").is_dir(): roots.append(str(CREATIVE/"packs"))
     rust=CREATIVE/"fframes/skills"
     if (rust/"fframes-video/SKILL.md").is_file(): roots.append(str(rust))
+    ffmpeg_root=CREATIVE/"ffmpeg/skills"
+    if (ffmpeg_root/"ffmpeg-skill/SKILL.md").is_file(): roots.append(str(ffmpeg_root))
     if include_director:
         # Overlay for an existing mdl profile. Preserve existing skill roots and Open* servers.
         return "- insert: "+json.dumps(rows)+"\n"

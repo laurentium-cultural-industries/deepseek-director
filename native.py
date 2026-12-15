@@ -181,7 +181,7 @@ def invoke(home,j,run,msg=None,sid=None):
             raise ValueError(f"This session started on {saved}; restore DIRECTOR_MODEL before resuming. No request sent.")
     key=r["key_env"] if r else "DEEPSEEK_API_KEY"
     if (mode=="environment" or r) and not env.get(key) and not (r and local_http(r["base_url"])):
-        raise ValueError(f"Native headless needs {key} on this machine. No request sent.")
+        raise ValueError(f"Native headless needs {key} on this machine, a signed-in account (DIRECTOR_DSH_AUTH=account), or a keyless local route (DIRECTOR_MODEL=gateway:<model> on localhost). No request sent.")
     if not msg:
         if j.get("focus"):
             from focus import target,checksum
