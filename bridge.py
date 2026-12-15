@@ -22,7 +22,8 @@ TOOLS = [spec("foundry_search","Find local Motion Foundry references and compone
          spec("eve_parts","Find real component recipes by title or ID in the local Harness SDK.","query"),
          spec("eve_styles","Find real design systems by title or ID in the local Harness SDK.","query"),
          spec("eve_exchange","Find ready component occurrences through Eve Mix.","query"),
-         spec("lesson_recall","Retrieve approved lessons. Send lane and search text separated by a space, such as motion typography.","query")]
+         spec("lesson_recall","Retrieve approved lessons. Send lane and search text separated by a space, such as motion typography.","query"),
+         spec("workspace_inputs","Inspect read-only workspace inputs (verstak-demo, laurentium-motion, motion-foundry kits/components/films/active projects).","scope",("all","verstak-demo","laurentium-motion","motion-foundry"))]
 
 def serve(msg, root):
     if "id" not in msg: return
@@ -59,6 +60,9 @@ def serve(msg, root):
                 lane,_,query=x.partition(" ")
                 if lane not in LANES or not query: raise ValueError("Supply a valid lane and query")
                 data=learn.recall(query,lane)
+            elif name=="workspace_inputs":
+                import workspace_inputs
+                data=workspace_inputs.for_scope(x)
             else: data={"inventory_date":"2026-12-15",**PROJECTS[x]}
             result={"content":[{"type":"text","text":json.dumps(data,ensure_ascii=False)}]}
         except (StopIteration,KeyError,ValueError,OSError,TypeError,subprocess.SubprocessError):

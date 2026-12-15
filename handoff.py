@@ -32,7 +32,8 @@ def begin(folder, j, run, correction=None):
     (run/"status").write_text("running",encoding="ascii")
     record(run,"start" if correction is None else "resume",baseline=current,worker=j["worker"],
            brief=j["brief_hash"],session=read(run/"meta.json")["session"])
-    return dict(worker=j["worker"], brief=str(folder/"brief.md"), correction=str(run/"STEER.md"),
+    return dict(worker=j["worker"], focus=j["focus"], baseline_sha256=current,
+                brief=str(folder/"brief.md"), correction=str(run/"STEER.md"),
                 target=str(target(j["cwd"],j["focus"])), action="assign_to_worker",
                 delivery=["director.py","deliver",j["id"],"--worker",j["worker"],"--note","SHORT_REPORT"])
 

@@ -83,7 +83,10 @@ def state(folder,p,path,brief=False):
     r=dict(id=key,worker=p["worker"],action=action,cycle=s["cycles"],target=str(path),sha256=sha)
     if action=="edit":
         r.update(token=token,correction="" if steer.strip()=="# Supervisor" else steer)
-    if brief: r["brief"]=(folder/"brief.md").read_text(encoding="utf8")
+    if brief:
+        r["brief"]=(folder/"brief.md").read_text(encoding="utf8")
+        j=read(folder/"job.json")
+        if j.get("refs"): r["refs"]=j["refs"]
     return r
 
 def call(name,a):
@@ -169,10 +172,30 @@ def main():
     sub.add_parser("serve")
     sub.add_parser("config")
     sub.add_parser("codex").add_argument("--check",action="store_true")
+    ap_setup=sub.add_parser("agy-setup")
+    ap_setup.add_argument("--name",default="director")
+    ap_setup.add_argument("--state",type=Path,default=director.BASE)
+    ap_setup.add_argument("--root",type=Path,default=ROOT)
+    ap_setup.add_argument("--dry-run",action="store_true")
+    ap_tear=sub.add_parser("agy-teardown")
+    ap_tear.add_argument("--name",default="director")
+    ap_tear.add_argument("--dry-run",action="store_true")
     sub.add_parser("start").add_argument("packet",type=Path)
     sub.add_parser("call").add_argument("tool",choices=ACTIONS)
     a=parser.parse_args()
     if a.op=="serve": return serve()
+    if a.op=="agy-setup":
+        state=str(a.state.resolve()); root=str(a.root.resolve())
+        cmd=["agy","mcp","add","--env",f"DIRECTOR_STATE={state}","--env",f"DIRECTOR_AGENT_ROOT={root}",
+             a.name,"--",sys.executable,"-B",str(HERE/"agent.py"),"serve"]
+        if not a.dry_run: subprocess.run(cmd,check=True)
+        print(json.dumps({"ok":True,"action":"agy-setup","name":a.name,"state":state,"root":root,"command":cmd,"dry_run":a.dry_run},indent=2))
+        return 0
+    if a.op=="agy-teardown":
+        cmd=["agy","mcp","remove",a.name]
+        if not a.dry_run: subprocess.run(cmd,check=True)
+        print(json.dumps({"ok":True,"action":"agy-teardown","name":a.name,"command":cmd,"dry_run":a.dry_run},indent=2))
+        return 0
     if a.op in ("config","codex"):
         val={"mcpServers":{"director":{"command":sys.executable,"args":["-B",str(HERE/"agent.py"),"serve"],
              "env":{"DIRECTOR_STATE":str(director.BASE),"DIRECTOR_AGENT_ROOT":str(ROOT)}}}}

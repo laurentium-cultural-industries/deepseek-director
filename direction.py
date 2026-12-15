@@ -44,12 +44,18 @@ def foundry(explicit=None):
 
 
 def brief(j):
+    import workspace_inputs
     preset, rules = LANES[j["lane"]]
     body = WEB if preset=="web" else FILM if preset!="diff" else ""
     builders = ("layout and reusable parts • interaction and state" if preset=="web" else
                 "scene and materials • timing, integration and sound" if preset!="diff" else
                 "implementation • tests and fixtures")
     refs = "\n".join(f"- {r['path']} — {r['summary'][:135]}" for r in j["matches"])
+    ws_lines = workspace_inputs.brief_lines(j["lane"])
+    pack_refs = [f"- {r['path']} ({r['bytes']} bytes)" for r in j.get("refs", [])]
+    extra_refs = ""
+    if ws_lines or pack_refs:
+        extra_refs = "\n## Workspace inputs and reference packs\n" + "\n".join([*ws_lines, *pack_refs]) + "\n"
     return f"""# {j['id']} / {j['lane']}
 
 {j['task']}
@@ -59,7 +65,7 @@ Root cause or hypothesis — {j['cause'] or 'Unknown. Establish from the smalles
 Working tree — {j['cwd']}
 Review target — {j.get('url') or ', '.join(j['cuts']) or 'diff'}
 {j['context']}
-
+{extra_refs}
 ## Creative direction
 {rules}
 {body}

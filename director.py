@@ -8,6 +8,7 @@ from library_index import search
 from receipts import boundary, digest, gate, need, norm, read, sign, stamp, write
 from receipts import checked_gate, check_review, require_repair
 from telemetry import summary
+import workspace_inputs
 
 BASE = Path(os.getenv("DIRECTOR_STATE",HERE/".state")).resolve()
 LESSON_BASE = None  # Only the isolated Eve handoff sets a parent vault.
@@ -60,8 +61,16 @@ def init(a,folder):
         cwd=Path(a.cwd).resolve(strict=True)
     need(cwd.is_dir(),"--cwd must be a directory")
     context=a.context.read_text(encoding="utf-8-sig") if a.context else ""
+    refs=[]
+    seen_refs=set()
+    for raw_ref in getattr(a,"refs",[]) or []:
+        rp=Path(raw_ref).resolve(strict=True)
+        need(rp.is_file() and not rp.is_symlink(),"--refs must point to an ordinary file")
+        if str(rp) not in seen_refs:
+            seen_refs.add(str(rp))
+            refs.append({"path":str(rp),"sha256":digest(rp),"bytes":rp.stat().st_size})
     j=dict(id=a.job,created=stamp(),lane=a.lane,preset=preset,engine=engine,cwd=str(cwd),attached=attached,
-           task=a.task,cause=a.cause,context=context,url=target,cuts=cuts,gates=gates,selfmod=a.selfmod,
+           task=a.task,cause=a.cause,context=context,refs=refs,url=target,cuts=cuts,gates=gates,selfmod=a.selfmod,
            repeat=a.repeat or preset=="demo04",foundry=str(root) if root else None,
            matches=search(root,a.find or a.task,6) if root and (a.find or cuts) else [])
     j["auto_memory"]=not a.no_memory
@@ -263,6 +272,7 @@ def parser():
             p.add_argument("--behaviour-scope",action="append")
             p.add_argument("--cue",type=Path,help="Saved UI SDK cue, validated against the installed skill")
             p.add_argument("--context",type=Path)
+            p.add_argument("--refs",action="append",type=Path,default=[],help="Attach read-only reference pack path to brief and packet metadata")
             p.add_argument("--cause",default="")
             p.add_argument("--find")
             p.add_argument("--foundry")
@@ -274,6 +284,7 @@ def parser():
             p.add_argument("--selfmod",action="store_true")
         if verb in ("steer","resume"):
             p.add_argument("message", nargs="?")
+            p.add_argument("--file",type=Path,help="Attach a longer correction note by file path (bypasses inline 1024-byte cap)")
             p.add_argument("--notes",nargs=2,metavar=("NOTES_JSON","MOVIE"),type=Path,
                            help="Use reviewed frame notes bound to this exact film")
             if verb=="steer": p.add_argument("--hard",action="store_true")
@@ -304,7 +315,8 @@ def main(argv=None):
     if c=="doctor":
         root=foundry(a.foundry)
         info={"state":str(BASE),"mdl":MDL.is_file(),"foundry":str(root) if root else None,
-              "tools":{x:bool(shutil.which(x)) for x in ("node","git","ffmpeg","ffprobe")}}
+              "tools":{x:bool(shutil.which(x)) for x in ("node","git","ffmpeg","ffprobe")},
+              "inputs":workspace_inputs.summary()}
         if a.native: info["native"]=native.validate(BASE,root)
         return emit(info)
     if c=="inspect": return emit(summary(a.run))
@@ -328,10 +340,16 @@ def main(argv=None):
         from brief_memory import describe
         return emit(describe(folder,j))
     if c in ("resume","steer"):
-        need((a.message is None) != (a.notes is None),"Supply one correction or --notes NOTES_JSON MOVIE")
+        has_input=bool(a.message is not None or a.file is not None)
+        need(has_input != (a.notes is not None),"Supply one correction, --file PATH, or --notes NOTES_JSON MOVIE")
         if a.notes:
             from screening import import_notes
             a.message=import_notes(*a.notes)
+        elif a.file:
+            need(run.is_dir(),"Job has not started")
+            from steering import build_file_pointer
+            a._file_info=build_file_pointer(run,a.file,a.message)
+            a.message=a._file_info["message"]
         need(a.message.strip(),"Empty correction")
     if c in ("start","resume","deliver") or (c=="steer" and a.hard) or (c=="stop" and j["engine"]=="handoff"):
         lock=folder/"start.lock"

@@ -5,7 +5,11 @@ import tempfile
 import time
 from receipts import need
 
+import re
+from pathlib import Path
+
 LIMIT = 1024
+MAX_ATTACH_BYTES = 262144
 EMPTY = b"# Supervisor\n"
 
 
@@ -14,6 +18,43 @@ def pack(message):
     need(data and b"\0" not in data, "Supply a nonempty correction without NUL")
     need(len(data) <= LIMIT, f"Correction is {len(data)} bytes. Keep it within {LIMIT} UTF-8 bytes.")
     return data
+
+
+def build_file_pointer(run, source_path, summary_text=None):
+    """Copy a longer UTF-8 correction note into run/steer-notes and return a <=1024B pointer message."""
+    src = Path(source_path).resolve(strict=True)
+    need(src.is_file() and not src.is_symlink(), "Correction file must be an ordinary file")
+    raw = src.read_bytes()
+    need(raw.strip() and b"\0" not in raw, "Correction file must be nonempty UTF-8 without NUL")
+    need(len(raw) <= MAX_ATTACH_BYTES, f"Correction file exceeds {MAX_ATTACH_BYTES} bytes")
+    text = raw.decode("utf-8")
+    digest = hashlib.sha256(raw).hexdigest()
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", src.name).strip("._") or "note.md"
+    notes_dir = run / "steer-notes"
+    notes_dir.mkdir(parents=True, exist_ok=True)
+    staged = notes_dir / f"{digest[:12]}-{safe_name}"
+    if not staged.exists():
+        with tempfile.NamedTemporaryFile(dir=notes_dir, delete=False) as tmp:
+            tmp_path = Path(tmp.name)
+            tmp.write(raw)
+        os.replace(tmp_path, staged)
+    head = (summary_text or "").strip() or next((ln.strip() for ln in text.splitlines() if ln.strip()), src.name)
+    tail = f"\nRead full correction note: {staged}\nSource: {src} ({len(raw)} bytes, sha256:{digest[:12]})"
+    budget = LIMIT - len(tail.encode("utf-8")) - 12
+    summary_bytes = head.encode("utf-8")
+    if len(summary_bytes) > max(16, budget):
+        head = summary_bytes[:max(16, budget)].decode("utf-8", errors="ignore").rstrip()
+    msg = head + tail
+    pack(msg)
+    return dict(message=msg, staged=str(staged), source=str(src), bytes=len(raw), sha256=digest)
+
+
+def attach_file(run, source_path, summary_text=None):
+    """Attach a long correction file by path and update STEER.md with the bounded pointer."""
+    info = build_file_pointer(run, source_path, summary_text)
+    res = replace(run, info["message"])
+    res.update({k: info[k] for k in ("staged", "source", "bytes", "sha256")})
+    return res
 
 
 def replace(run, message=None):

@@ -22,16 +22,26 @@ def check(name,call):
     return {"ok":True,"server":hello["serverInfo"]["name"],"tools":len(names),"reads":[t for t,a in tests[name]]}
 
 def main():
-    config=read(STATE/"director.mcp.json")["mcpServers"]
-    result={}
+    import studio, creative_mcp, workspace_inputs
+    cfg_path=STATE/"director.mcp.json"
+    if cfg_path.is_file():
+        config=read(cfg_path)["mcpServers"]
+    else:
+        config=studio.sources()
+        extra=creative_mcp.servers()
+        if isinstance(extra,dict):
+            for k,v in extra.items():
+                if isinstance(v,dict) and "command" in v: config[k]=v
+    servers={}
     for name in ("opendesign","openmotion","lci-director","eve-harness","eve-mix"):
         try:
             need(name in config,"Not installed")
             item=probe(name,{"env":{},"cwd":str(Path(__file__).resolve().parent)} | config[name],check=check)
-            result[name]={k:v for k,v in item.items() if k in ("ok","server","tools","reads","toolCount","bytes")}
+            servers[name]={k:v for k,v in item.items() if k in ("ok","server","tools","reads","toolCount","bytes")}
         except (RuntimeError,ValueError,OSError,KeyError,TimeoutError,TypeError) as exc:
-            result[name]={"ok":False,"reason":str(exc)[:160]}
-    print(json.dumps(result,indent=2))
-    return int(any(not x.get("ok") for x in result.values()))
+            servers[name]={"ok":False,"reason":str(exc)[:160]}
+    output={"servers":servers,"inputs":workspace_inputs.summary()}
+    print(json.dumps(output,indent=2))
+    return int(any(not x.get("ok") for x in servers.values()))
 
 if __name__=="__main__":sys.exit(main())

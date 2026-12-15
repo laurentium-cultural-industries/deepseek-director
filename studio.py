@@ -53,13 +53,14 @@ def remote(name,q):
     return r
 
 def health():
-    import engines, creative_mcp
+    import engines, creative_mcp, workspace_inputs
     from catalog import PINNED
     available=skills()
     res={"team":{"enabled":True,"lead":1,"maximum_children":7,"depth":1,"effort":"max"},
          "skills":len(available),"pinned":len(PINNED.keys()&available.keys()),"missing":sorted(PINNED.keys()-available.keys()),
          "registry_installed":(CREATIVE/"registry/node_modules/skills/package.json").exists(),
-         "configured":sorted(set(sources()) | set(creative_mcp.servers())),"engines":engines.doctor()}
+         "configured":sorted(set(sources()) | set(creative_mcp.servers())),"engines":engines.doctor(),
+         "inputs":workspace_inputs.summary()}
     if (HARNESS/"web/catalog.json").exists():res["eve"]=remote("doctor","")
     return res
 

@@ -15,11 +15,17 @@ def checksum(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 def prepare(a,j):
+    import workspace_inputs
     if j['engine'] not in ('native','handoff') or j['attached'] or j['selfmod'] or a.visual_scope or a.behaviour_scope or a.eve or a.cue or a.find:
         raise ValueError('Focus is for new native or handoff single-file work, without team scopes, templates or catalogue search')
     path=target(j['cwd'],a.focus)
     j.update(focus=a.focus, bind_focus=True, original=checksum(path), team_plan=[], matches=[])
-    return '\n'.join(filter(None,[j['task'],j['cause'],j['context']]))
+    parts = [j['task'], j['cause'], j['context']]
+    ws_lines = workspace_inputs.brief_lines(j['lane'])
+    pack_refs = [f"- {r['path']} ({r['bytes']} bytes)" for r in j.get('refs', [])]
+    if ws_lines or pack_refs:
+        parts.append("Reference packs and workspace inputs (read-only):\n" + "\n".join([*pack_refs, *ws_lines]))
+    return '\n'.join(filter(None,parts))
 
 def prompt(j,run,task,*,resuming=False):
     path=target(j['cwd'],j['focus'])
