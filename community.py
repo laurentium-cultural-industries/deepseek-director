@@ -1,9 +1,8 @@
 """Mirror complete community packs and editable blocks, preserving upstream relative paths."""
 import argparse, json, tempfile, concurrent.futures as cf
 from urllib.parse import quote
-from urllib.request import urlopen
 from pathlib import Path
-from packs import require, manifest, download, safe, BASE
+from packs import require, manifest, download, safe, github, BASE
 TARGET=BASE/".creative"/"community"
 LOCK=BASE/"community.lock.json"
 def index(lock):
@@ -25,7 +24,7 @@ def fetch(stage,lock):
     tasks={}
     for s in lock["sources"]:
         repo,rev=s["repo"],s["commit"]
-        with urlopen(f"https://api.github.com/repos/{repo}/git/trees/{rev}?recursive=1",timeout=45) as f: tree=json.load(f)
+        tree=github(f"https://api.github.com/repos/{repo}/git/trees/{rev}?recursive=1")
         require(tree["sha"]==rev and not tree["truncated"],"Unexpected tree")
         roots=tuple(g+"/"+n+"/" for g,names in s["groups"].items() for n in names)
         for x in tree["tree"]:

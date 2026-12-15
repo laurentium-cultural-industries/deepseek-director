@@ -4,12 +4,13 @@ import concurrent.futures as cf
 import hashlib
 import http.client
 import json
+import os
 from pathlib import Path, PurePosixPath
 import tempfile
 import threading
 import time
 from urllib.parse import quote
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 BASE = Path(__file__).resolve().parent
 LOCK = BASE / "packs.lock.json"
@@ -44,11 +45,20 @@ def manifest(root):
     return {"files": len(entries), "bytes": total, "sha256": digest}
 
 
+def github(url):
+    """Read a GitHub API document, authenticated when a token is in the environment."""
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    headers = {"User-Agent": "Director-skill-mirror/1"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    with urlopen(Request(url, headers=headers), timeout=45) as response:
+        return json.load(response)
+
+
 def plan(source):
     repo, rev = source["repo"], source["commit"]
     url = f"https://api.github.com/repos/{repo}/git/trees/{rev}?recursive=1"
-    with urlopen(url, timeout=45) as response:
-        tree = json.load(response)
+    tree = github(url)
     require(not tree["truncated"] and tree["sha"] == rev, "Incomplete or unexpected Git tree")
     paths = {}
     for obj in tree["tree"]:
