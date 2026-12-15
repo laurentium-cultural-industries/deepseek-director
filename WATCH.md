@@ -25,6 +25,8 @@ For a started job, `watch`, `status` and `next` include a `context` object. Its 
 
 `warning` turns on at `warn_tokens`, initially 48,000 for new focused jobs and 120,000 for teams. Set `DIRECTOR_CONTEXT_WARN_TOKENS` to a positive whole number in the supervisor terminal to change it. Invalid values fall back to the job default. This is a local advisory threshold. A pending relay comes first. If the agent needs direction, keep the same session and give one brief summary of progress, blockers and the next edit. Director leaves history intact.
 
+Set `DIRECTOR_GATE_SLOTS` to a positive whole number to cap how many gates run at once across this `DIRECTOR_STATE`. Further gates print `waiting for a gate slot` and queue. Unset or 0 keeps gates unlimited.
+
 `session_ref` is a short fingerprint for correlating snapshots. It cannot resume a job. Director resumes by job ID. The watcher withholds raw session IDs, prompts, reasoning, tool arguments, review notes and gate commands. It checks the launcher's local PID, which may be reused, and the event file's modification time. A live launcher alone says nothing about its child's progress. The watcher never starts, stops, approves, accepts or removes locks.
 
 ## Corrections in 3.2
