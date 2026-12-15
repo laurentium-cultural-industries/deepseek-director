@@ -76,6 +76,31 @@ class Workflow(unittest.TestCase):
             self.go("steer","cut","hold","--hard")
             m.assert_called_with("steer","--hard","cut","hold")
 
+    def test_drift_and_idle_are_advisory_per_invocation(self):
+        self.fake()
+        (self.run/"status").write_text("running")
+        path=self.run/"events.jsonl"
+        def write_events(events):
+            path.write_text("".join(json.dumps(e)+"\n" for e in events))
+        end=dict(type="status",phase="step_end")
+        calls=[e for i in range(10) for e in
+               (dict(type="tool_call",tool="read",input={"path":str(i)}),end)]
+        write_events([*OPEN,*calls[:-2]])
+        self.assertEqual(self.go("next","cut")["action"],"wait")
+        write_events([*OPEN,*calls])
+        report=self.go("next","cut")
+        self.assertEqual(report["action"],"inspect_progress")
+        self.assertIn("Ten steps",report["signals"][0])
+        write_events([*OPEN,*calls,dict(type="tool_call",tool="apply_patch",input={}),end])
+        self.assertEqual(self.go("next","cut")["action"],"wait")
+        write_events([*OPEN,*calls,EXIT,*RESUME])
+        self.assertEqual(self.go("next","cut")["recent"],[])
+        self.assertEqual(self.go("next","cut")["action"],"wait")
+        os.utime(path,(1,1))
+        self.assertIn("No event",self.go("next","cut")["signals"][0])
+        (self.run/"requests/1.json").write_text('{"kind":"approval"}')
+        self.assertEqual(self.go("next","cut")["action"],"relay")
+
     def test_accept_repair_and_learn(self):
         self.fake()
         with self.assertRaises(ValueError): self.go(*self.accept,"--opened")

@@ -13,6 +13,7 @@ from pathlib import Path
 BUCKETS = ("inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens")
 WAIT = {"wait_agent", "job_output", "ask_user_question"}
 BOOKKEEPING = {"todo_write", "team_task_update", "update_goal"}
+INSPECTION = {"read", "glob", "grep", "list", "list_dir", "read_file"}
 
 
 def _invalid(*_):
@@ -95,6 +96,7 @@ def summary(run: Path) -> dict:
 
     tools, totals, seen = Counter(), Counter(), Counter()
     tail = deque(maxlen=5)
+    inspection_steps, inspection_only = 0, True
     session = ""
     cycles = events = malformed = truncated = thinking = errors = steps = samples = 0
     repeats = peak = 0
@@ -118,6 +120,8 @@ def summary(run: Path) -> dict:
                             if action != ("resume" if cycles else "start"):
                                 _invalid()
                             cycles += 1
+                            inspection_steps, inspection_only = 0, True
+                            tail.clear()
                             opened = final = completed = failed = exited = False
                             prior = code = started = None
                             repeats = 0
@@ -163,12 +167,15 @@ def summary(run: Path) -> dict:
                     elif kind == "tool_call":
                         name = event.get("tool")
                         if event.get("truncated"):
+                            inspection_only = False
                             prior, repeats = None, 0
                             continue
                         if not _identifier(name) or "input" not in event:
                             _invalid()
                         tools[name] += 1
                         tail.append(name)
+                        if name not in INSPECTION and name not in BOOKKEEPING:
+                            inspection_only = False
                         if name in WAIT:
                             prior, repeats = None, 0
                         elif name not in BOOKKEEPING:
@@ -180,6 +187,8 @@ def summary(run: Path) -> dict:
                             prior, peak = key, max(peak, repeats)
                     elif kind == "status" and event.get("phase") == "step_end":
                         steps += 1
+                        inspection_steps = inspection_steps + 1 if inspection_only else 0
+                        inspection_only = True
                         if "usage" in event:
                             usage = event["usage"]
                             if not isinstance(usage, dict):
@@ -230,6 +239,7 @@ def summary(run: Path) -> dict:
         advice.append("Open the artifact or diff and check independent gate receipts before acceptance.")
     return dict(eligible=not reasons, session=session, state=state, pending=pending,
                 reasons=reasons, advice=advice, cycles=cycles, usage=usage,
+                inspection_steps=inspection_steps,
                 tool_counts=dict(tools), tool_errors=errors, recent_tools=list(tail),
                 repeats=repeats, peak_repeats=peak, exit_code=code, completed=completed,
                 stopped=state == "stopped", malformed=malformed, bad_lines=bad_lines,

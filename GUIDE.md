@@ -87,6 +87,12 @@ python -B director.py status orbit-01
 python -B director.py steer orbit-01 "Keep the silhouette. At contact the line splits for one frame. Return frames 58 to 62 before a full render."
 ```
 
+### When the agent keeps reading
+
+Run `python -B director.py next JOB`. A pending request comes first. During work, `inspect_progress` can flag three repeated calls, ten consecutive steps with only reading, bookkeeping or no tool calls, or five minutes without an event. Activity checks restart on resume. Token totals cover the full job. These are prompts for review. Director never stops the job automatically.
+
+Look at the target diff, existing render counter and relay queue. If the frames are advancing, keep waiting. If the worker has drifted, name the exact project and next change. For example, *Open trace.js in the assigned project. Add the crest to surface() and connect control 04 in shell.html. Leave the launcher alone. If the shell fails to initialise, use native file tools and report which checks I must run.* Always run the recorded checks independently. An unavailable Windows shell does not justify changing the permission mode.
+
 Use `resume JOB "specific repair"` after a stop or completion, with the same recorded session. A native soft steer writes the steering file, which the worker is instructed to reread. For a necessary native interruption use the foreground controls. On Linux, `watch`, `steer --hard` and `stop` use mdl. **Never start a second model job to check progress.** A zero process exit with no clean terminal event is ineligible.
 
 ## Give Grok Bot the same tools

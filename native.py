@@ -108,7 +108,9 @@ def invoke(home,j,run,msg=None,sid=None):
     if msg:
         if not sid: raise ValueError("No saved session")
         cmd+=["--session-id",sid]
-    prompt=f"""Supervisor folder {run}. Use lci-director MCP on demand.
+    prompt=f"""Target project {j['cwd']}. Start with the assigned source files in that project. Keep project work inside the requested scope. Do not search parent directories or the Director installation for missing tools.
+If shell preparation fails, use the native read and patch tools for the scoped changes. Record unavailable gates for the supervisor without claiming a pass. Never change permissions to work around a failed shell.
+Supervisor folder {run}. Use lci-director MCP on demand.
 Read STEER.md in that folder before each edit and gate. For external dependencies, create the next requests/N.json with kind, tool, args and why. Check responses/N.json every 15s up to 40 times. Do independent work while waiting. Report an unresolved request as blocked. Write the delivery report to {run / 'result.md'}.
 """ + (msg or (run.parent/"brief.md").read_text(encoding="utf8"))
     status=run/"status"

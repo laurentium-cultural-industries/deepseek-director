@@ -1,3 +1,21 @@
+# Standalone Director · 15 December 2026
+
+The private repository preserves the original four Director changes. The extracted 94-file tree matched the source folder at Motion Foundry commit `fa52995`. The workstation source checkout passed a full Git integrity check.
+
+## Live desktop run
+
+The existing dsh account loaded through the opt-in native provider. Session `tide-01` logged 20 complete model steps, 49,983 input tokens, 668,928 cache reads, zero cache writes and 12,915 output tokens. The lead cache hit fraction was 93.05%. These counters describe one unsuccessful job. No spend estimate is inferred.
+
+The Windows shell failed to initialise. Repeated reading shifted from the source to the harness. A single-session resume recorded a step start and then over seven minutes without an event. The supervisor stopped that invocation. The target Git worktree was unchanged. There was no deliverable, completed final or acceptance. We kept the job failed and its session available for diagnosis.
+
+Director now includes the explicit target path and shell fallback in native prompts. The next-action command flags extended inspection and stale event logs. Offline tests exercise those signals. A future commission should measure whether they prevent recurrence.
+
+## Separately completed work
+
+The supervisory team wrote [Trace](studies/trace) and [Tide](studies/tide). Trace passed a 150-frame, 30 fps, 1280 × 720 H.264 decode. Its original PNGs for frames 90–95 were identical, with distinct adjacent frames. Tide's 320-pixel PNGs also held for exactly six frames. Keyboard navigation, study selection and 44-pixel controls were checked in Chromium. Keep these results separate from model performance.
+
+The older checklists below describe earlier builds and their authentication state at the time.
+
 # Director 3 · Eve acceptance · 15 December 2026
 
 The Windows workstation ran 65 Python tests successfully. The second host ran 63 with two inventory checks skipped. The pinned dsh 0.3.0-rc.2 configuration dump accepted the optional native Eve MCP row. All commands below ran locally.

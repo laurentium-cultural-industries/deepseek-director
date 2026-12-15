@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tide · Laurentium</title>
+<style>
+/* FONT */
+:root{color-scheme:dark;--pad:clamp(22px,5vw,128px);--edge:clamp(24px,5.5vh,80px);--ice:#c5e0ff}
+*{box-sizing:border-box}
+body{margin:0;background:#030509;color:#f3f7ff;font:500 clamp(15px,1.15vw,21px) Geist,sans-serif;letter-spacing:-.03em;overflow:hidden}
+main{height:100vh;height:100dvh;position:relative;isolation:isolate;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+header,footer{position:absolute;left:var(--pad);right:var(--pad);display:flex;align-items:center;justify-content:space-between}
+header{top:max(env(safe-area-inset-top),var(--edge))}footer{bottom:max(env(safe-area-inset-bottom),var(--edge))}
+b{display:flex;align-items:center;gap:.58em;font-size:1.36em;font-weight:570;letter-spacing:-.055em}
+b svg{width:1.7em}
+button{display:inline-flex;align-items:center;justify-content:center;gap:.65em;border:none;padding:0;min-height:44px;min-width:44px;background:none;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;touch-action:manipulation}
+button:hover{color:var(--ice)}button:focus-visible{outline:1px solid var(--ice);outline-offset:5px}
+button svg{width:1.22em;height:1.22em}
+section{position:absolute;top:49.5%;left:calc(var(--pad) - .05em);transform:translateY(-50%);font-size:min(14vw,28vh)}
+h1{margin:0 0 0 -.018em;font:435 1em/.98 Geist;letter-spacing:-.064em}
+.tide::first-letter{letter-spacing:.018em}aside,small{font:450 clamp(12px,.91vw,15px) Mono,monospace;text-transform:uppercase;letter-spacing:.096em}
+aside{display:flex;gap:1.5em;align-items:center;color:var(--ice);padding-left:.52em;margin-bottom:1.25em}
+aside i{display:inline-block;width:2.6em;height:1px;background:currentColor}
+nav,.actions{display:flex;gap:clamp(22px,2.8vw,56px)}
+nav button{font:450 clamp(14px,1.24vw,24px) Mono;letter-spacing:0;min-width:44px;color:#919baa}
+nav button[aria-pressed=true]{color:#fff}
+.actions{align-items:center}.actions button{min-width:44px}
+#pause{border:1px solid #7a879c88;border-radius:50%;width:3.05em;height:3.05em}
+#pause:hover{border-color:#fff}
+#pause[aria-pressed=false] .play,#pause[aria-pressed=true] .bars{display:none}
+dialog{background:#080d16f5;color:#fff;max-width:36em;width:90%;padding:clamp(26px,4vw,60px);border:1px solid #586070;outline:0}
+dialog::backdrop{background:#03070cb0;backdrop-filter:blur(12px)}
+dialog small{color:var(--ice)}dialog h2{font:440 2.2em/1 Geist;letter-spacing:-.06em}
+dialog p{font:400 1.04em/1.52 Geist;color:#d0d8e6}
+dialog button{border-bottom:1px solid}
+@media(max-aspect-ratio: 9/10){
+:root{--edge:clamp(14px,3.8vh,42px);--pad:6vw}
+section{font-size:min(25vw,17vh);top:68%}
+b{font-size:1.2em}aside{margin:0 0 .7em}
+nav,.actions{gap:clamp(0px,calc(12vw - 37px),2.2vw)}
+.actions span{display:none}
+}
+@media(max-width:500px){nav,.actions{gap:clamp(0px,calc(12vw - 37px),2.2vw)}.actions span{display:none}}
+@media(max-height:440px){:root{--edge:9px}b{font-size:1.1em}}
+</style>
+<main>
+<canvas id="field" aria-hidden="true"></canvas>
+<header><b><svg viewBox="0 0 50 32" fill="none" stroke="currentColor" stroke-width="2.25"><g transform="skewX(-25) translate(7 0)"><ellipse cx="11" cy="16" rx="8" ry="14"/><ellipse cx="19" cy="16" rx="8" ry="14"/><ellipse cx="27" cy="16" rx="8" ry="14"/><ellipse cx="35" cy="16" rx="8" ry="14"/></g></svg>Laurentium</b><button id="info" aria-haspopup="dialog">About<svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5"><path d="M10 3V17 M3 10H17"/></svg></button></header>
+<section><aside>Light studies <i></i><span id="count">04 / 04</span></aside><h1 class="tide" aria-live="polite">Tide</h1></section>
+<footer><nav aria-label="Choose a study"><button aria-label="01 Phase">01</button><button aria-label="02 Fold">02</button><button aria-label="03 Drift">03</button><button aria-label="04 Tide" aria-pressed="true">04</button></nav>
+<div class="actions"><button id="again" aria-label="Replay film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M5 10a8 8 0 1 1 1 6M5 4v6h6"/></svg><span>Replay</span></button><button id="pause" aria-label="Pause motion" aria-pressed="false"><svg class="bars" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.75"><path d="M7 3V17M13 3V17"/></svg><svg class="play" viewBox="0 0 20 20" fill="currentColor"><path d="M5 3V17L17 10Z"/></svg></button></div></footer>
+<dialog><small>Laurentium · 2026</small><h2>One continuous trace</h2><p>One strand leaves a knot of light and settles under the number of the study you’re watching. For six frames the whole field stands still.</p><p>Choose a number to change the shape. Replay follows the loose strand back to its place. The arrow keys move between studies and the space bar pauses the motion.</p><button id="close">Close</button></dialog>
+</main>
+<script>
+/* SCRIPT */
+</script></html>

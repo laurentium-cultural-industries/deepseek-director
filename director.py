@@ -161,8 +161,18 @@ def dispatch(folder,j,run):
         return dict(choice,action="relay",ids=s["pending"],path=str(run/"requests"),
                     instruction="Resolve each ID once. Reuse an existing connector receipt before retrying.")
     if s["state"] in ("running","queued"):
-        if s["repeats"]>=3 or s["usage"]["steps"]>=10 and not s["tool_counts"]:
-            return dict(choice,action="inspect_progress",instruction="Compare diff and render frame counter before steering.")
+        signals=[]
+        if s["repeats"]>=3: signals.append("Repeated tool arguments")
+        if s["inspection_steps"]>=10: signals.append("Ten steps of reading, bookkeeping or no tool calls")
+        if s["state"]=="running":
+            try:
+                age=max(0,int(time.time()-(run/"events.jsonl").stat().st_mtime))
+                if age>=300: signals.append(f"No event for {age} seconds")
+            except OSError:
+                signals.append("Cannot inspect the event log")
+        if signals:
+            return dict(choice,action="inspect_progress",signals=signals,
+                        instruction="Check the target diff, active renders and requests. If stalled, steer this session to the exact file and next edit.")
         return dict(choice,action="wait",instruction="Keep the existing watcher armed. Check render progress before intervening.")
     if not s["eligible"]:
         return dict(choice,action="investigate",reasons=s["reasons"],can_resume=bool(s["session"]))

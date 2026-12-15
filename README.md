@@ -4,6 +4,10 @@ Move one idea from an interactive site into a frame-accurate film. Pick a design
 
 **[Download the private release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest)** · [Eve editor](EVE.md) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skills](PACKS.md) · [Rendering](ENGINES.md) · [Learning](LEARNING.md)
 
+## See a finished piece
+
+Open **Tide.html** from [Releases](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest). Choose 04 and press Replay. The motion becomes the selected control. The earlier [Trace](studies/trace) includes the renderer for the original three studies. [Tide](studies/tide) adds a fourth, with its own mobile and timing checks.
+
 ## Quick start
 
 | What you want | Start here |
