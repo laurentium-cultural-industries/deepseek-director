@@ -5,7 +5,7 @@ description: Run Lexi's design, motion or code job through one existing agent te
 
 # DeepSeek Director
 
-A fork and modification of the open-source DeepSeek Harness, packaged as a tool any model can drive. The name records the fork's origin, not a requirement: nothing here needs DeepSeek, or a key, unless you choose that route.
+An agent harness: a fork and modification of the open-source DeepSeek Harness, driven by an agent (Muse, GPT, Claude, any routed model), not operated by hand — a person supervises and accepts. The name records the fork's origin, not a requirement: sign in with ChatGPT (via Codex) or another account, or use a key, as the route you choose dictates.
 
 Run the scripts from the directory containing this file. Keep the whole directory together. The supervisor owns direction, evidence and acceptance. Read GUIDE.md first and README.md for exact commands. Use the Eve assembly if present. Read only the selected workflow documents and accepted lessons, retaining their exceptions.
 

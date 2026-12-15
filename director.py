@@ -316,6 +316,21 @@ def parser():
             for k in ("cause","fix","rule","counterexample"): p.add_argument("--"+k,required=True)
     return app
 
+def signins():
+    """Which account sign-ins this machine holds. Presence only; no credential is read."""
+    out={"dsh_account":(Path.home()/".dsh"/".credentials.yaml").is_file(),
+         "codex":False,"chatgpt":False,"claude_cli":bool(shutil.which("claude"))}
+    codex=shutil.which("codex")
+    if codex:
+        try:
+            r=subprocess.run([codex,"login","status"],capture_output=True,text=True,timeout=10)
+            text=(r.stdout or "")+(r.stderr or "")
+            out["codex"]="Logged in" in text
+            out["chatgpt"]="ChatGPT" in text
+        except (OSError,subprocess.SubprocessError):
+            pass
+    return out
+
 def main(argv=None):
     argv=list(sys.argv[1:] if argv is None else argv)
     if len(argv)>2 and argv[0] in ("steer","resume"):
@@ -338,6 +353,7 @@ def main(argv=None):
         root=foundry(a.foundry)
         info={"state":str(BASE),"mdl":MDL.is_file(),"foundry":str(root) if root else None,
               "tools":{x:bool(shutil.which(x)) for x in ("node","git","ffmpeg","ffprobe")},
+              "signins":signins(),
               "inputs":workspace_inputs.summary()}
         if a.native: info["native"]=native.validate(BASE,root)
         return emit(info)

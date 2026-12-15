@@ -33,7 +33,7 @@ python -B director.py next ribbon-film
 
 ## What the model does here
 
-Director is a fork of the open-source DeepSeek Harness. The harness supplies the tool loop and team runtime; which model sits in the worker seat is a route choice, and several routes need no model and no key at all (delegated subagents, an attached CLI client, a supervising lead).
+Director is a fork of the open-source DeepSeek Harness, and it is driven by an agent, not operated by hand: the driving agent (Muse, GPT, Claude…) supervises, and which model sits in the worker seat is a route choice — a native team, delegated subagents, or an attached CLI client. Several routes need no API key: account sign-ins and local servers included.
 
 | Layer | Responsibility |
 |---|---|
@@ -73,6 +73,18 @@ python -B director.py next orbit-01
 ```
 
 Read the returned brief and the Eve assembly. Include the exact reference and non-goals with `--context FILE.md` at initialization. The cue contributes timing and skill choice. The job's `--eve` selects the production template independently. A cue's preview template can differ. For exact template continuity choose the same template for both. Use `node eve.mjs import JOB PATH_TO_HARNESS_PROJECT.json` in place of assemble for an exported Harness project. An existing assembly is preserved.
+
+### Sign in
+
+The driving agent's identity is a route, and most routes are account sign-ins, not keys:
+
+- **ChatGPT** — `codex login` signs the Codex CLI in with a ChatGPT account; jobs on the Codex worker route consume that account's usage (see AGENT-TOOLS.md). No OpenAI API key is involved.
+- **DeepSeek Harness account** — the native account mode below.
+- **Provider accounts** — the harness's pi-ai provider layer keeps OAuth credentials in its own credential store (with refresh) for providers that offer account sign-in, the ChatGPT-backed Codex provider among them.
+- **API keys** — one per routed provider, below.
+- **Local server** — a gateway route on localhost needs no key at all.
+
+Run `director.py doctor` to see which sign-ins this machine currently holds.
 
 ### Native authentication
 
