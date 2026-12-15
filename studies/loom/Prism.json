@@ -1,0 +1,8 @@
+{
+  "schema": "director.job/1",
+  "id": "prism-study",
+  "worker": "animator",
+  "target": "Prism.html",
+  "lane": "motion",
+  "task": "Make an offline kinetic sculpture. Animate a polished triangular prism in a black field, lit by one moving slit of white light. A narrow spectrum should break across its bevels. Use a pure frame(n) clock at 30 fps, 240 frames at 120 BPM. Frames 0–59 reveal the edge, 60–179 split and sweep the spectrum, 180–239 gather the light into the initial pose. Rotate in true perspective and keep the reflected beam attached to the moving face. Provide a pause button, arrow-key stepping, reduced motion and a responsive square crop. Check the silhouettes at every pose, positions on both sides of each cut, and motion across 239 to 0. Aim for physical depth without added UI decoration. Return one standalone HTML file. The supervisor renders the wide MP4 and inspects the loop before acceptance."
+}

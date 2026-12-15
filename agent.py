@@ -168,13 +168,31 @@ def main():
     sub=parser.add_subparsers(dest="op",required=True)
     sub.add_parser("serve")
     sub.add_parser("config")
+    sub.add_parser("codex").add_argument("--check",action="store_true")
     sub.add_parser("start").add_argument("packet",type=Path)
     sub.add_parser("call").add_argument("tool",choices=ACTIONS)
     a=parser.parse_args()
     if a.op=="serve": return serve()
-    if a.op=="config":
+    if a.op in ("config","codex"):
         val={"mcpServers":{"director":{"command":sys.executable,"args":["-B",str(HERE/"agent.py"),"serve"],
              "env":{"DIRECTOR_STATE":str(director.BASE),"DIRECTOR_AGENT_ROOT":str(ROOT)}}}}
+        if a.op=="codex":
+            from codex_worker import executable
+            settings=val["mcpServers"]["director"]
+            # Per-invocation config. No writes to the user's other Codex profiles.
+            argv=executable()
+            for key in ("command","args"):
+                argv.extend(["-c","mcp_servers.director_local."+key+"="+json.dumps(settings[key],ensure_ascii=False)])
+            for key,v in settings["env"].items():
+                argv.extend(["-c","mcp_servers.director_local.env."+key+"="+json.dumps(v,ensure_ascii=False)])
+            if a.check:
+                result=json.loads(subprocess.check_output(argv+["mcp","get","director_local","--json"],timeout=30))
+                need(result["enabled"] and result["transport"]["args"]==settings["args"] and
+                     result["transport"]["command"]==sys.executable, "Codex settings mismatch")
+                val={"configured_for_launcher":True,"server":"director_local"}
+            else:
+                ROOT.mkdir(parents=True,exist_ok=True)
+                sys.exit(subprocess.call(argv,cwd=ROOT))
     elif a.op=="start": val=call("director_start",read(a.packet))
     else: val=call(a.tool,json.loads(sys.stdin.buffer.read(4194304)))
     print(json.dumps(val,indent=2))

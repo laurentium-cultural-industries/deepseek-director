@@ -1,0 +1,43 @@
+{
+  "schema": "director.cut/1",
+  "fps": 30,
+  "tempo": 120,
+  "totalBeats": 16,
+  "durationInFrames": 240,
+  "durationSeconds": 8,
+  "sequences": [
+    {
+      "scene": "Reveal the edge",
+      "startBeat": 0,
+      "beats": 4,
+      "from": 0,
+      "durationInFrames": 60,
+      "endExclusive": 60,
+      "startSeconds": 0,
+      "endSeconds": 2,
+      "durationSeconds": 2
+    },
+    {
+      "scene": "Split the spectrum",
+      "startBeat": 4,
+      "beats": 8,
+      "from": 60,
+      "durationInFrames": 120,
+      "endExclusive": 180,
+      "startSeconds": 2,
+      "endSeconds": 6,
+      "durationSeconds": 4
+    },
+    {
+      "scene": "Return to the opening pose",
+      "startBeat": 12,
+      "beats": 4,
+      "from": 180,
+      "durationInFrames": 60,
+      "endExclusive": 240,
+      "startSeconds": 6,
+      "endSeconds": 8,
+      "durationSeconds": 2
+    }
+  ]
+}

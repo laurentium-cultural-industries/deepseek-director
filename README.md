@@ -4,6 +4,12 @@ Move one idea from an interactive site into a frame-accurate film. Pick a design
 
 **[Download the private release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest)** · [Eve editor](EVE.md) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skills](PACKS.md) · [Rendering](ENGINES.md) · [Learning](LEARNING.md)
 
+## Director 3.3 · Loom
+
+[Open Director](https://director-agent-tools.funnyhistory.chatgpt.site) · [Connect your agent](AGENT-TOOLS.md) · [Inspect the run](studies/loom)
+
+Plan a cut, save an assignment or send a precise frame note. Use **Open-Director-Codex.cmd** to bring the local worker tools into a dedicated Codex session. Agents from other providers can take the same job over stdio. Inspect the output and own the final call. The new outcomes report shows which approved lessons returned and how those jobs fared.
+
 ## Director 3.2 · Folio
 
 **[Watch Folio](https://github.com/laurentium-cultural-industries/deepseek-director/releases/download/v3.2.0/Folio.mp4)** · [Rebuild the film and score](studies/folio) · [Run an existing agent](HANDOFF.md) · [Review a film](CONTINUITY.md)

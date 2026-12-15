@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-15",
+  "execution": "same assistant as worker and supervisor, isolated local state",
+  "jobs": [
+    {
+      "id": "director-loom",
+      "reviews": [
+        {
+          "cycle": 1,
+          "decision": "revise",
+          "at": "2026-12-15T16:19:36.126807+00:00",
+          "note": "The desktop and phone renders show blue emoji in the arrow slots. Controls open examples without making cuts or jobs. Rendering performs thousands of strokes per tick."
+        },
+        {
+          "cycle": 2,
+          "decision": "revise",
+          "at": "2026-12-15T16:23:24.483218+00:00",
+          "note": "The sample button dropped its schema field during integration. Three interactive panels exported correctly."
+        },
+        {
+          "cycle": 3,
+          "decision": "accept",
+          "at": "2026-12-15T16:25:47.391350+00:00",
+          "note": "Opened desktop and phone. Tested the keyboard, the 3 exports and the sample packet. All 240 checked poses fit. Playback speed varies with available CPU."
+        }
+      ],
+      "gates": [
+        {
+          "exit": 0,
+          "stable": true,
+          "artifact_sha256": "b578a5edf575d912a33079b622038f917f56d257e4ec731154254c116b238510",
+          "cycle": 1
+        },
+        {
+          "exit": 0,
+          "stable": true,
+          "artifact_sha256": "62cf9abaee0f6908d3b4f7c54617cf8879a9e5898a9dfd822fe568df41977ac8",
+          "cycle": 2
+        },
+        {
+          "exit": 0,
+          "stable": true,
+          "artifact_sha256": "10f05b65e098c6602f250265aa09139a5deaef1340d04739dcfa4b17f2298065",
+          "cycle": 3
+        }
+      ]
+    },
+    {
+      "id": "prism-export",
+      "reviews": [
+        {
+          "cycle": 1,
+          "decision": "accept",
+          "at": "2026-12-15T16:28:44.940827+00:00",
+          "note": "The second brief has the correct schema and a complete 240-frame shot plan. Its bytes passed the local reader. A cut timeline would have different fields."
+        }
+      ],
+      "gates": [
+        {
+          "exit": 0,
+          "stable": true,
+          "artifact_sha256": "be6e9800b4c3c57aba5fd80fdeb368bce6822b55ff84871b99e37d0a2b555c2a",
+          "cycle": 1
+        }
+      ]
+    },
+    {
+      "id": "packet-regression",
+      "reviews": [
+        {
+          "cycle": 1,
+          "decision": "accept",
+          "at": "2026-12-15T16:30:45.317258+00:00",
+          "note": "Opened the regression test. It consumes the landing-page download and Prism, rejects injected commands and keeps cuts and notes separate. Nine tests passed."
+        }
+      ],
+      "gates": [
+        {
+          "exit": 0,
+          "stable": true,
+          "artifact_sha256": "fa8615e2c62b5bda187375077059751116a95f99ddd973e0558e22e1cb0a3a3b",
+          "cycle": 1
+        }
+      ]
+    }
+  ],
+  "memory": {
+    "job": "packet-regression",
+    "lane": "code",
+    "brief_bytes": 819,
+    "explicit_context_bytes": 0,
+    "automatic_memory": {
+      "mode": "auto",
+      "max_bytes": 1024,
+      "bytes": 380,
+      "lessons": [
+        {
+          "id": "lesson-10b17ad6ed766a7ee6d4",
+          "rule": "When exporting a Director job packet, require the director.job/1 schema on sample and edited JSON. Exercise the downstream reader with the actual downloaded bytes.",
+          "counterexample": "Cut plans and frame notes use different formats. Never relabel them as job packets."
+        }
+      ]
+    },
+    "focus": "test_packets.py"
+  },
+  "outcomes": {
+    "lessons": [
+      {
+        "id": "lesson-10b17ad6ed766a7ee6d4",
+        "lane": "code",
+        "status": "active",
+        "prepared": 0,
+        "exposed": 1,
+        "accepted_first": 1,
+        "rejected_first": 0,
+        "waiting": 0,
+        "attributed_sessions": 0,
+        "action": "observe"
+      }
+    ],
+    "total": 1,
+    "skipped_records": 0
+  },
+  "browser": [
+    "1280 [1280, 855, 'Play', 525]",
+    "390 [390, 941, 'Play', 300]",
+    "320 [320, 896, 'Play', 255]",
+    "768 [768, 1146, 'Play', 470]",
+    "900 [900, 1146, 'Play', 470]",
+    "1024 [1024, 835, 'Play', 505]",
+    "1920 [1920, 993, 'Play', 659]",
+    "director_cut_plan",
+    "cut.json saved",
+    "director_brief",
+    "job.json saved",
+    "director_frame_notes",
+    "notes.json saved",
+    "director.job/1"
+  ],
+  "scope": "Local study only. No model billing data. No release credentials or production approvals included."
+}
