@@ -5,3 +5,10 @@ examples/
 *.zip
 *.log
 .env*
+.creative/
+fixture-*/
+node_modules/
+dist/
+target/
+*.mp4
+*.sqlite*

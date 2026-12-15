@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "sources": [
+    {
+      "repo": "heygen-com/hyperframes",
+      "commit": "f27187ee3ac58d0a93dd03df119a5a61a2c934fc",
+      "groups": {
+        "skills/community": [
+          "agent-wrapped"
+        ],
+        "registry/blocks": [
+          "canopy-part-title",
+          "code-slice-hero",
+          "cuboid-carousel",
+          "frost-sequence-camera-orbit",
+          "glass-shard-title",
+          "orbit-card",
+          "wireframe-portal-title"
+        ],
+        ".agents/skills": [
+          "captions-overlay",
+          "changelog-video",
+          "cut-the-curve",
+          "motion-doctrine",
+          "oversized-cursor",
+          "seam-craft"
+        ]
+      }
+    },
+    {
+      "repo": "remocn/remocn",
+      "commit": "7a7e03f67858f1959d5d404eada792ccca212bd1",
+      "groups": {
+        "plugins/remocn/skills": [
+          "add",
+          "changelog",
+          "remocn",
+          "setup",
+          "video"
+        ]
+      }
+    }
+  ],
+  "manifest": {
+    "files": 227,
+    "bytes": 11312802,
+    "sha256": "609f46a7939d17ce3076acd7577b1ce36328ae3e60fc6eb994e577891310143d"
+  }
+}

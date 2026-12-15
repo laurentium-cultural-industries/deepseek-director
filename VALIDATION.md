@@ -1,4 +1,25 @@
-# Director validation • 15 December 2026
+# Director 2 validation · 15 December 2026
+
+## Installed studio
+
+The native profile was checked by dsh 0.3.0-rc.2 on the Windows workstation. It has team mode enabled, max reasoning effort and seven child slots. One lead owns integration. Native jobs start in workspace-write mode. The existing Linux wrapper retains its own policies.
+
+| Check | Observed result |
+|---|---|
+| Regression suite | 60 Python tests passed on Windows. On the second host 58 passed and two local inventories were skipped. The tests include synthetic model events and real local processes. |
+| Live MCP reads | All five endpoints returned content. The Director bridge listed 12 tools, Eve Harness and Mix nine each, OpenDesign three and OpenMotion 16. These are per-server counts. |
+| Catalogue | 24 base guides verified, 19 additional source and community packages verified, one FFrames guide and three Director procedures. 13 Verstak entries bring the preview index to 60. Public skills.sh discovery returned Remotion results. The generic third-party stage and enable path was not used to grant a new outside package execution rights. |
+| Eve | All 22 existing templates round-tripped locally. The installed Harness revision begins 3c3c0515. The ribbon-film assembly produced 41 files with Mix archive SHA-256 `bc6451e9252ad18f6c74dd3012f32f82dc3a06f47660e24449f33bb22ce3f883`. |
+| Workbench | Native Eve, Harness and Mix agreed on the cue. Edge exercised the keyboard, playback and cue download offline. No horizontal overflow at 390 CSS pixels. The saved default entry rendered as H.264, 1280 × 720, 30 fps, 240 frames, eight seconds on Windows. |
+| HyperFrames reverse | Demo-04 had 13 candidate cut boundaries and nine event-labelled cuts. Three overview sheets were generated. This is analysis for a new authoring pass. |
+| Renderer comparison | HyperFrames 0.10.46 diff across the two Windows Phase exports gave 120 frames, mean SSIM 0.9872, minimum 0.985 and missing-content share zero. Check frames 9, 34, 52 and 119 locally. The first HyperFrames 0.10.45 export timed out saving history after writing the file. The file decoded to its full length. The history warning remains separate from the passed video comparison. |
+| FFrames | The Rust study using 1.4.4 produced a separate four-second 1280 × 720, 30 fps CPU export. It uses different geometry and is excluded from the parity score. |
+| Learning | Offline lifecycle tests exercise admission, evidence changes and reversal. No production rule was promoted. There is no measured uplift yet. |
+
+No paid model request was sent. On the desktop the headless credential was unavailable. Neither a live Linux installation nor a funded team session was exercised. OpenDesign is catalogue-only. OpenMotion project mutations, public deployments, account actions and generator purchases were outside these checks.
+
+## Original review baseline · 15 December 2026
+
 
 ## Executed on the Windows render desktop
 

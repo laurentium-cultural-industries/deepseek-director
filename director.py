@@ -2,6 +2,7 @@
 import argparse, json, os, re, shlex, shutil, subprocess, sys, time
 from pathlib import Path
 import native
+import catalog
 from direction import HERE, LANES, PROJECTS, brief, foundry
 from library_index import search
 from receipts import boundary, digest, gate, need, norm, read, sign, stamp, write
@@ -61,7 +62,30 @@ def init(a,folder):
            task=a.task,cause=a.cause,context=context,url=target,cuts=cuts,gates=gates,selfmod=a.selfmod,
            repeat=a.repeat or preset=="demo04",foundry=str(root) if root else None,
            matches=search(root,a.find or a.task,6) if root and (a.find or cuts) else [])
-    text=brief(j)
+    j["studio"]=catalog.resolve(a.lane,a.task+" "+a.cause,a.workflow)
+    j["eve"]=a.eve or j["studio"]["eve_default"]
+    j["team_plan"]=[
+        {"id":"contract","owner":"lead","blockedBy":[],"writeScopes":[]},
+        {"id":"visual","owner":j["studio"]["roles"][1],"blockedBy":["contract"],"writeScopes":a.visual_scope or []},
+        {"id":"behaviour","owner":j["studio"]["roles"][2],"blockedBy":["contract"],"writeScopes":a.behaviour_scope or []},
+        {"id":"integrate","owner":"lead","blockedBy":["visual","behaviour"],"writeScopes":[]},
+        {"id":"critique","owner":j["studio"]["roles"][-1],"blockedBy":["integrate"],"writeScopes":[],"readOnly":True}]
+    left,right=[row["writeScopes"] for row in j["team_plan"][1:3]]
+    for scope in [*left,*right]:
+        need(scope.strip("/") and not scope.startswith("/") and ":" not in scope and "\\" not in scope and
+             all(s not in (".","..","") for s in scope.rstrip("/").split("/")),"Use relative forward-slash team scopes")
+    for x in left:
+        for y in right:
+            p=x.casefold().rstrip("/")+"/"
+            q=y.casefold().rstrip("/")+"/"
+            need(not p.startswith(q) and not q.startswith(p),"Builder write scopes overlap")
+    text=brief(j)+catalog.instructions(j["studio"])
+    text+="\nMap these local labels to actual native task IDs. Fill unspecified scopes before editing. The critic is read-only.\n"+json.dumps(j["team_plan"])+"\n"
+    if a.cue:
+        j["cue"]=catalog.cue(a.cue)
+        text+="\nApproved skill selection and 30 fps playback contract. Load the selected document and preserve the specified order and timing.\n"+json.dumps(j["cue"])+"\n"
+    if a.eve:
+        text+="\nEve handoff folder — "+str(folder/"eve")+"\nEve template — "+a.eve+". Open the supervisor's assembled eve/project.json and eve/assembly.json if supplied. Use the recorded parts, ordered steps and review gates.\n"
     if root and engine=="mdl":
         text+=f"\nOn-demand catalogue lookup — python3 -B {shlex.quote(str(HERE/'library_index.py'))} --root {shlex.quote(str(root))} QUERY\n"
     if attached: text="# Supervisor supplement only. Existing prompt unchanged.\n\n"+text
@@ -80,8 +104,12 @@ def cmd_start(folder,j,run):
     patch=MDL.parent.parent/"config"
     need((patch/"dsh-team.patch.yml").exists() and (patch/"dsh-max.patch.yml").exists(),
          "Missing mdl team or max patch")
+    effort="max"
+    overlay=patch/"dsh-director-max.patch.yml"
+    if overlay.is_file() and overlay.read_text(encoding="utf8").startswith("# DeepSeek Director overlay"):
+        effort="director-max"
     args=["start","dsh",j["id"],"--cwd",j["cwd"],"--brief",folder/"brief.md","--model",
-          "deepseek-flash","--team","--effort","max"]
+          "deepseek-flash","--team","--effort",effort]
     if j["selfmod"]: args.append("--selfmod")
     mdl(*args)
     return 0
@@ -176,6 +204,11 @@ def parser():
             p.add_argument("--engine",choices=["mdl","native"],default="mdl")
             p.add_argument("--lane",choices=LANES,required=True)
             p.add_argument("--task",required=True)
+            p.add_argument("--workflow",choices=["auto","code","interface","film","dual","reverse","fframes","remotion","hyperframes"],default="auto")
+            p.add_argument("--eve",type=ident,help="Use a template ID from node eve.mjs templates")
+            p.add_argument("--visual-scope",action="append")
+            p.add_argument("--behaviour-scope",action="append")
+            p.add_argument("--cue",type=Path,help="Saved UI SDK cue, validated against the installed skill")
             p.add_argument("--context",type=Path)
             p.add_argument("--cause",default="")
             p.add_argument("--find")

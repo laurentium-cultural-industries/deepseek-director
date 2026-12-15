@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "sources": [
+    {
+      "repo": "heygen-com/hyperframes",
+      "commit": "f27187ee3ac58d0a93dd03df119a5a61a2c934fc",
+      "date": "2026-12-15T11:13:58Z",
+      "skills": [
+        "figma",
+        "hyperframes",
+        "hyperframes-cli",
+        "hyperframes-registry",
+        "media-use",
+        "remotion-to-hyperframes",
+        "reverse-any-video",
+        "slideshow",
+        "style-sampling"
+      ]
+    },
+    {
+      "repo": "remotion-dev/skills",
+      "commit": "5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a",
+      "date": "2026-12-14T14:18:01Z",
+      "skills": [
+        "remotion-best-practices",
+        "remotion-captions",
+        "remotion-create",
+        "remotion-docs",
+        "remotion-elements",
+        "remotion-interactivity",
+        "remotion-license",
+        "remotion-maps",
+        "remotion-markup",
+        "remotion-multimedia",
+        "remotion-render",
+        "remotion-saas",
+        "remotion-studio",
+        "remotion-upgrade"
+      ]
+    },
+    {
+      "repo": "wyattowalsh/agents",
+      "commit": "8833de8e13cf5cc0f94c775a57be81f1dca9da36",
+      "date": "2026-11-21T01:31:03Z",
+      "skills": [
+        "ffmpeg"
+      ]
+    }
+  ],
+  "manifest": {
+    "files": 611,
+    "bytes": 4922094,
+    "sha256": "5f2b807522c12b1fabb53464cff2c1401d84045e86f7846011820b702fd4fdad"
+  }
+}

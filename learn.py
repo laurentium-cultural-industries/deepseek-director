@@ -1,0 +1,196 @@
+"""Promote a Director lesson after one separate, accepted job. Local data only."""
+import argparse
+import json
+import os
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+from hermes_rank import CatalogEntry, _corpus_stats, _tokenize, search_catalog
+from receipts import digest, need, read, stamp, write
+
+
+def _base():
+    return Path(os.getenv("DIRECTOR_STATE", Path(__file__).parent / ".state")).resolve()
+
+
+def _item(key):
+    need(re.fullmatch(r"lesson-[a-f0-9]{20}", key), "Invalid lesson ID")
+    return _base() / ".learning" / key
+
+
+def _line(s, size=280):
+    need(isinstance(s, str) and 0 < len(s.strip()) <= size, f"Supply 1–{size} characters")
+    return " ".join(s.split())
+
+
+def _accepted(folder):
+    """Check the historical gate receipts bound to this review, not today's Git HEAD."""
+    j = read(folder / "job.json")
+    need(j["id"] == folder.name and j["engine"] in ("native", "mdl"), "Wrong job")
+    need(not j.get("attached"), "An attached brief cannot prove what the worker received")
+    need(digest(folder / "brief.md") == j["brief_hash"], "Brief changed")
+    docs = sorted((folder / "reviews").glob("*.json"))
+    need(docs, "No review")
+    a = read(docs[-1])
+    need(a["decision"] == "accept" and a["opened"] is True and a["reviewer"].strip(),
+         "Last review must accept opened work")
+    need(a["scope"]["session"] and a["scope"]["cycle"] == a["cycle"], "Incorrect session scope")
+    need(j["gates"] and set(j["gates"]) == set(a["gates"]), "Gate set changed")
+    for name, sha in a["gates"].items():
+        need(re.fullmatch(r"[A-Za-z0-9][\w.-]*", name), "Invalid gate ID")
+        records = sorted((folder / "checks" / name).glob("*/receipt.json"))
+        need(records and digest(records[-1]) == sha, "Gate missing, changed or superseded")
+        gate = read(records[-1])
+        need(gate["stable"] is True and gate["code"] == 0 and gate["scope"] == a["scope"]
+             and gate["argv"] == j["gates"][name]
+             and digest(records[-1].with_name("output.log")) == gate["sha256"], "Broken gate evidence")
+    for proof in a["proofs"].values():
+        need(digest(Path(proof["report"])) == proof["sha256"], "Proof report changed")
+    return j, docs, a
+
+
+def _candidate(path):
+    path = Path(path).resolve(strict=True)
+    folder = path.parent
+    need(folder.parent == _base(), "Select a lesson in this Director state")
+    x = read(path)
+    need(path.name == x["id"] + ".json" and x["id"].startswith("director-" + folder.name + "-")
+         and x["confidence"] == "candidate", "Invalid lesson")
+    j, docs, accepted = _accepted(folder)
+    rejects = [p for p in docs[:-1] if read(p)["decision"] == "revise"]
+    need(rejects and x["evidence"] == [digest(rejects[-1]), digest(docs[-1])]
+         and x["symptom"] == read(rejects[-1])["note"] and j["lane"] == x["project"],
+         "Lesson must bind the most recent repair and acceptance")
+    rule, exception = (_line(x[k]) for k in ("rule", "counterexample"))
+    need(rule.casefold() != exception.casefold(), "Distinguish the exception")
+    cause, fix = (_line(x[k], 600) for k in ("cause", "fix"))
+    key = "lesson-" + digest(path)[:20]
+    trial = f"Trial {key}\nRule: {rule}\nException: {exception}\n"
+    desc = json.dumps(f"Apply when working in {j['lane']} on {cause[:110]}", ensure_ascii=False)
+    skill = (f"---\nname: {key}\ndescription: {desc}\n---\n\n# {j['lane']}\n\n"
+             f"{rule}\n\n## Exception\n\n{exception}\n\n## Repair\n\n{fix}\n")
+    data = dict(id=key, lane=j["lane"], source=folder.name, session=accepted["scope"]["session"],
+                candidate=path.name, sha256=digest(path), rule=rule, counterexample=exception,
+                keywords=" ".join([cause, fix, x["symptom"][:300], j["task"][:300]]))
+    return data, trial, skill
+
+
+def stage(candidate):
+    data, trial, skill = _candidate(candidate)
+    folder = _item(data["id"])
+    folder.mkdir(parents=True, exist_ok=False)
+    for filename, content in [("SKILL.md", skill), ("trial.md", trial)]:
+        (folder / filename).write_bytes(content.encode())
+    write(folder / "manifest.json", dict(data, staged=stamp()))
+    return dict(id=data["id"], trial=str(folder / "trial.md"), skill=str(folder / "SKILL.md"),
+                approved=False)
+
+
+def _history(folder):
+    return sorted(folder.glob("change-*.json"))
+
+
+def _record(folder, changes, decision, reviewer, note, **extra):
+    row = dict(decision=decision, reviewer=_line(reviewer, 96), note=_line(note, 600),
+               at=stamp(), **extra)
+    # Exclusive create. Concurrent decisions for one revision cannot both succeed.
+    write(folder / f"change-{len(changes)+1:08d}.json", row)
+    return dict(id=folder.name, **row)
+
+
+def approve(key, holdout, reviewer, note, checked_exception=False):
+    need(checked_exception, "Check the exception against the result first")
+    folder = _item(key)
+    changes = _history(folder)
+    need(not changes or read(changes[-1])["decision"] == "rollback", "Already approved")
+    original = read(folder / "manifest.json")
+    staged = original.pop("staged")
+    data, trial, skill = _candidate(_base() / original["source"] / original["candidate"])
+    need(data == original and key == data["id"] and (folder / "trial.md").read_bytes() == trial.encode()
+         and (folder / "SKILL.md").read_bytes() == skill.encode(), "Staged content changed")
+    need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", holdout)
+         and holdout != data["source"], "Use a different job")
+    target = _base() / holdout
+    j, docs, a = _accepted(target)
+    need(j["lane"] == data["lane"] and data["session"] != a["scope"]["session"],
+         "Use a separate session in the same lane")
+    need(datetime.fromisoformat(j["created"]) >= datetime.fromisoformat(staged)
+         and trial.strip() in (target / "brief.md").read_text(encoding="utf8"),
+         "Start a later job with the exact trial as context")
+    need(len(docs) == 1, "Holdout failed first review. Rework this candidate before promotion")
+    need(not any(read(p).get("holdout") == holdout for p in changes), "Use a new holdout")
+    return _record(folder, changes, "approve", reviewer, note, holdout=holdout,
+                   evidence=digest(docs[-1]), exception_checked=True,
+                   manifest=digest(folder / "manifest.json"), skill=digest(folder / "SKILL.md"))
+
+
+def rollback(key, reviewer, note):
+    folder = _item(key)
+    changes = _history(folder)
+    need(changes and read(changes[-1])["decision"] == "approve", "No active approval")
+    return _record(folder, changes, "rollback", reviewer, note, previous=digest(changes[-1]))
+
+
+def recall(query: str, lane: str, limit: int = 3) -> list[dict]:
+    """Only approved, relevant same-lane rules. No raw feedback, logs or user content."""
+    query_terms = _tokenize(query[:4000])
+    matches = []
+    if not query_terms or limit <= 0:
+        return []
+    for folder in (_base() / ".learning").glob("lesson-*"):
+        try:
+            changes = _history(folder)
+            if not changes:
+                continue
+            last = read(changes[-1])
+            if (last["decision"] != "approve" or digest(folder / "manifest.json") != last["manifest"]
+                    or digest(folder / "SKILL.md") != last["skill"]):
+                continue
+            data = read(folder / "manifest.json")
+            if data["lane"] != lane or data["id"] != folder.name:
+                continue
+            row = {k: data[k] for k in ("id", "lane", "source", "rule", "counterexample")}
+            row.update(holdout=last["holdout"], skill=str(folder / "SKILL.md"))
+            tokens = _tokenize(data["rule"] + " " + data["keywords"])
+            entry = CatalogEntry(data["id"], data["rule"], row, "other", lane, tokens)
+            matches.append((last["at"], folder.name, entry))
+        except (ValueError, OSError, TypeError, KeyError, AttributeError):
+            continue  # Unreadable records are never injected.
+    best = {}
+    for _, _, entry in sorted(matches, reverse=True):
+        best.setdefault(entry.description.casefold(), entry)
+    catalog = list(best.values())
+    stats = _corpus_stats(catalog)
+    # Full job prose usually contains terms unseen in any lesson.
+    known = " ".join(dict.fromkeys(q for q in query_terms if q in stats[2]))
+    hits = search_catalog(catalog, known, min(5, limit), corpus_stats=stats)
+    return [entry.schema for entry in hits]
+
+
+def main():
+    sub = argparse.ArgumentParser(description=__doc__)
+    actions = sub.add_subparsers(dest="action", required=True)
+    actions.add_parser("stage").add_argument("candidate", type=Path)
+    for verb in ("approve", "rollback"):
+        p = actions.add_parser(verb)
+        p.add_argument("key")
+        p.add_argument("--reviewer", required=True)
+        p.add_argument("--note", required=True)
+        if verb == "approve":
+            p.add_argument("--holdout", required=True)
+            p.add_argument("--checked-exception", action="store_true")
+    p = actions.add_parser("recall")
+    p.add_argument("lane")
+    p.add_argument("query")
+    p.add_argument("--limit", type=int, default=3)
+    args = vars(sub.parse_args())
+    function = {"stage":stage, "approve":approve, "recall":recall, "rollback":rollback}[args.pop("action")]
+    print(json.dumps(function(**args), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, TypeError, KeyError) as error:
+        sys.exit(f"Learning stopped. {error}")

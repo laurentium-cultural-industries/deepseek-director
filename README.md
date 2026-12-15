@@ -1,4 +1,8 @@
-# DeepSeek Director
+# DeepSeek Director 2
+
+**[Start with the user guide](GUIDE.md)** · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skill packs](PACKS.md) · [Workbench](ui/README.md) · [Renderers](ENGINES.md) · [Learning](LEARNING.md)
+
+## Supervisor reference
 
 **A production harness for Laurentium design and motion • 15 December 2026**
 
@@ -8,7 +12,7 @@ On the Grok machine, keep this directory together beside `ops/model-delegate` or
 
 ## First run
 
-The existing Windows installation is in `D:\LCI-Render\DeepSeek-Director`. It has a local dsh 0.3.0-rc.2 and Node 24.22.3. The desktop GUI and user profile are untouched. Two unlaunched drafts are available there.
+The existing Windows installation is in `D:\LCI-Render\DeepSeek-Director`. It has a local dsh 0.3.0-rc.2 and Node 24.22.3. The desktop GUI and user profile are untouched. The original two review drafts and the new ribbon-film Eve assembly are available there.
 
 ```powershell
 cd D:\LCI-Render\DeepSeek-Director
@@ -71,7 +75,7 @@ These are alternatives for distinct situations. A hard steer invokes mdl's stop 
 | `odyssey` | 24 seconds at 60 fps, check renderer parity | Wide proof. Compare the two engines visually |
 | `code` / `improve` | Reproduction and neighbouring case, or scoped learning | Diff and configured gate receipts |
 
-Native mode uses `init ... --engine native` and runs in the foreground with an isolated home, workspace-write plus its job output directory, and the read-only `lci-director` MCP server. The MCP tools are `foundry_search`, `project_target` and `art_direction`. The profile sets Flash, max effort, teams, seven children and one child level. Run `status` or soft `steer` in a second terminal. Interrupt the foreground process if necessary and `resume` the same recorded ID. Use mdl for blocking watch, hard steering, harness diff and live self-modification. The existing mdl team and max patches are used as installed. Its `--model` field is metadata in the inspected wrapper, so verify the effective provider when switching models. The local MCP patch is isolated to native. The mdl brief supplies the on-demand lookup command.
+Native mode uses `init ... --engine native` and runs in the foreground with an isolated home, workspace-write plus its job output directory, and the read-only `lci-director` MCP server. The Director server now offers twelve tools. OpenDesign, OpenMotion and both Eve servers are connected when installed. Scope their actions to the brief. The profile sets Flash, max effort, teams, seven children and one child level. Run `status` or soft `steer` in a second terminal. Interrupt the foreground process if necessary and `resume` the same recorded ID. Use mdl for blocking watch, hard steering, harness diff and live self-modification. The existing mdl team and max patches are used as installed. Its `--model` field is metadata in the inspected wrapper, so verify the effective provider when switching models. The optional team_plugin.py installer adds a separate mdl overlay. The mdl brief also supplies a local catalogue lookup command.
 
 ### Relay
 

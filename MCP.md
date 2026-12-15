@@ -1,0 +1,54 @@
+# Local creative MCP connections
+
+Run from the Director directory on the Windows render desktop. On Dec 15, 2026 both stdio endpoints initialized, listed tools and returned real content. No account login, external model call, project creation or render was part of that check.
+
+```powershell
+python -B creative_mcp.py doctor
+python -B creative_mcp.py config
+python -B creative_mcp.py patch
+python -B -m unittest -v test_creative_mcp
+```
+
+The doctor returns JSON and exits nonzero when either server is missing or fails a read. It negotiates MCP 2025-06-18 and prints names, versions, byte counts and content hashes. Run it once per installation or after a tool change. Supervise the actual job using its existing session.
+
+## Using the tools
+
+| Server | First call | How to use the result |
+|---|---|---|
+| opendesign | search_catalog with {"kind":"systems","query":"vercel","limit":2} | Pass one returned URI to read_catalog. Extract two specific constraints for the brief. The approved typeface and project palette still govern. |
+| opendesign | search_catalog with {"kind":"templates","query":"linear"} | Read one recipe for layout or pacing. Screen out unsuitable references before forwarding excerpts. |
+| openmotion | openmotion_list_templates with {} | Search the returned local JSONL index for a precise templateId. Pass that ID to openmotion_get_template. Avoid loading the whole file into a model prompt. |
+| openmotion | openmotion_get_project for an existing authorized project | Use its exact revision for edits. Check the available schema before calling an editing or export tool. Human playback and technical proof are separate gates. |
+
+OpenDesign runs the official stdio implementation over a **read-only snapshot** of upstream design systems, skills and template recipes. Director exposes upstream list_skills plus search_catalog and read_catalog, two adapters for the server's native resource methods. A short-lived HTTP endpoint serves public catalog data only on 127.0.0.1 with an OS-assigned port. It closes with the child. This configuration has no personal projects, cloud generation, daemon database, login or write tools.
+
+OpenMotion uses the existing source checkout and its own mcp.ts. The repository catalog works locally. Studio, project changes and exports can have side effects, so use only the operations requested by the brief. The local data root is isolated under .creative/mcp/motion and telemetry is disabled for this launch. The desktop also had npm 0.6.9 without the repository catalog. Director leaves that installation and its processes alone.
+
+## Integration and reproducibility
+
+Append creative_mcp.patch() to the native dsh patch at job creation. It emits an insert row per installed server with toolLoading set to on-demand. Keep the saved patch unchanged through resumes. creative_mcp.servers() returns the raw stdio entries. The config command wraps those entries under mcpServers for a compatible host. These paths are machine-specific. Keep local config, caches and .creative/ out of packages and source control.
+
+The installed desktop needs no rebuild. For another machine, provide Python 3.10+, Git, Node 24, PyYAML for preparation only, and the two upstream source trees. The OpenMotion tree must include installed dependencies, esbuild and the repository template library. The tested esbuild was 0.28.2. Point these process-local overrides at the checkouts if their locations differ.
+
+```powershell
+$env:DIRECTOR_OPENDESIGN = 'D:\SkillRepos\nexu-io_open-design'
+$env:DIRECTOR_OPENMOTION = 'D:\VerstakPrivate\openmotion'
+python -B creative_mcp.py prepare
+python -B creative_mcp.py doctor
+```
+
+Preparation reads the pinned Git tree and fetches the SDK modules needed by the OpenDesign stdio entry point from the npm registry. It checks SHA-512 values against the upstream lock, bundles the entry with local esbuild and writes od-stdio.mjs, catalog.json and licenses.json only under .creative/mcp. Existing runtime files are preserved. On a machine without one of the installations, config omits the unavailable server and doctor reports the gap.
+
+## Desktop evidence on Dec 15, 2026
+
+| Read | Observation |
+|---|---|
+| OpenDesign list_skills, search_catalog, read_catalog | 3 exposed tools, 152 design systems, 169 skills and 115 template recipes. od://design-systems/agentic/DESIGN.md returned 3,127 bytes. The source package is 0.27.4 and the wire server identifies as 0.2.0. |
+| OpenMotion resources/read | 16 tools, 61 resources. openmotion://workflow/production/start returned 8,845 bytes. The checked-out server identifies as 0.0.1. |
+| Separate OpenMotion template inventory | 395 JSONL rows comprising 287 Prism templates, 4 built-ins and 104 skills. The first process took 713.42 s while disk access was slow. Reuse the index returned by the tool. The configured tool timeout is 900 s. The doctor uses a smaller workflow read. |
+
+## Sources
+
+- [OpenDesign stdio server](https://github.com/nexu-io/open-design/blob/5898d2fe6b4fe3696dac5b813a52a2ddeabbff45/apps/daemon/src/mcp.ts), [lockfile](https://github.com/nexu-io/open-design/blob/5898d2fe6b4fe3696dac5b813a52a2ddeabbff45/pnpm-lock.yaml) and [content](https://github.com/nexu-io/open-design/tree/5898d2fe6b4fe3696dac5b813a52a2ddeabbff45/design-systems), Dec 10, 2026.
+- [OpenMotion source setup](https://github.com/nexu-io/openmotion#manual-mcp), checked Dec 15, 2026. The local checkout has no Git metadata. Its mcp.ts SHA-256 was a773c6e411a30454849889469eb63d3a5edd00353da7e86a6d97329e11287e6b.
+- [DeepSeek Harness release](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2), Dec 14, 2026. The local dsh-mcp-client schema was inspected Dec 15, 2026.

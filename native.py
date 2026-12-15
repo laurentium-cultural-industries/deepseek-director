@@ -8,6 +8,7 @@ VERSION = "0.3.0-rc.2"
 MODULES = HERE / ".runtime/node_modules"
 
 def config(foundry=None):
+    import studio, creative_mcp
     args = ["-B",str(HERE/"bridge.py")]
     if foundry: args.extend(["--foundry",str(foundry)])
     return """- id: agent-default-model
@@ -38,7 +39,7 @@ def config(foundry=None):
         command: """ + json.dumps(sys.executable) + """
         args: """ + json.dumps(args) + """
         toolLoading: on-demand
-"""
+""" + studio.extra_patch() + "\n" + creative_mcp.patch()
 
 def runtime(home):
     node = MODULES / "node-win-x64/bin/node.exe" if os.name=="nt" else "node"
@@ -61,7 +62,7 @@ def validate(state,foundry):
     r=subprocess.run(cmd+["--profile","headless","--patch",str(patch),"--dump-config"],
                      env=safe,capture_output=True,timeout=90)
     if r.returncode: raise ValueError("Profile validation failed. Inspect local dsh --dump-config diagnostics.")
-    expected=[b"mcp-lci-director",b"agent-team",b"deepseek-flash",b"maxActiveSubagents",b"reasoningEffort"]
+    expected=[b"mcp-lci-director",b"agent-team",b"deepseek-flash",b"maxActiveSubagents",b"reasoningEffort",b"defaultEnabled",b"customSkillDirs"]
     if not all(token in r.stdout for token in expected): raise ValueError("Profile output incomplete")
     return {"dsh":VERSION,"validated":True,"patch":str(patch),"api_key_available":bool(env.get("DEEPSEEK_API_KEY"))}
 

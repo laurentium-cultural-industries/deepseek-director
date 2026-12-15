@@ -185,7 +185,7 @@ print(json.dumps({'type':'final','sessionId':'stable','reason':{'kind':'complete
         r=subprocess.run([sys.executable,"-B",str(d.HERE/"bridge.py")],input=lines,capture_output=True,text=True,check=True)
         data=[json.loads(x)["result"] for x in r.stdout.splitlines()]
         self.assertEqual(len(data),4)
-        self.assertEqual(len(data[1]["tools"]),3)
+        self.assertTrue({"foundry_search","studio_read","studio_search","eve_parts","lesson_recall"} <= {x["name"] for x in data[1]["tools"]})
         self.assertIn("studio-teal",data[2]["content"][0]["text"])
         self.assertTrue(data[3]["isError"])
 

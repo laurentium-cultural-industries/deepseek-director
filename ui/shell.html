@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Director · Sequence review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; media-src blob: data:; base-uri 'none'">
+<style>
+@font-face{font-family:Geist;src:url(data:font/woff2;base64,FONT64);font-weight:100 900}
+*{box-sizing:border-box}body{font:15px Geist,Arial,sans-serif;margin:0;color:#151515;--a:#36e6cf}
+header{display:flex;justify-content:space-between;background:#101112;color:white;padding:20px 4vw;align-items:center}
+header b{font-size:22px;letter-spacing:-1px}header span{color:var(--a)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:4vw;margin:3vw auto;padding:0 4vw;max-width:1650px}
+aside{border-left:1px solid #ddd;padding-left:28px;min-width:0;overflow-wrap:anywhere}
+small{font:12px Consolas,monospace;letter-spacing:.12em}h1,h2{margin:10px 0 24px;font-weight:580;letter-spacing:-.055em}
+h1{font-size:clamp(32px,4vw,56px)}h2{font-size:32px}p{color:#555;line-height:1.48}aside p{font-size:13px}
+.actions,.skills{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
+.actions button,.skills button,input[type=search]{font:500 14px Geist,Arial,sans-serif;border:1px solid #ccc;background:white;border-radius:5px;color:#111;padding:11px 15px}
+.actions button,.skills button{cursor:pointer}
+.actions button:first-child,.skills button[aria-pressed=true]{background:var(--a);border-color:var(--a)}
+.actions button:hover,.skills button:hover{border-color:#111}input{width:100%;accent-color:#111}input[type=range]{display:block;margin:12px 0 20px}
+@media(max-width:900px){main{display:block;margin-top:28px}aside{border-left:0;border-top:1px solid #ddd;margin-top:28px;padding:24px 0}header span{font-size:12px}}
+.skills{max-height:min(48vh,540px);overflow:auto;padding-right:7px;} .skills button{min-height:44px} @media(max-width:760px){.skills{max-height:42vh}}
+</style>
+<div id="root"></div><script type="application/json" id="cue">CUE_JSON</script><script>BUNDLE</script></html>

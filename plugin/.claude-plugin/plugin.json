@@ -1,0 +1,6 @@
+{
+  "name": "deepseek-director",
+  "version": "2.0.0",
+  "description": "Laurentium design and motion direction, Eve composition and reference-film analysis.",
+  "skills": "./skills/"
+}

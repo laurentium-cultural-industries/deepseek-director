@@ -1,0 +1,95 @@
+"""Connect runtime tools to Director. Always generate absolute paths for the current machine."""
+import argparse, json, os, subprocess, sys, re
+from pathlib import Path
+from direction import HERE
+from catalog import CREATIVE, node, skills, public_find, search, document, resolve
+from receipts import need, read
+
+STATE=Path(os.getenv("DIRECTOR_STATE",HERE/".state")).resolve()
+HARNESS=CREATIVE/"eve/eve-kit"
+MIX=CREATIVE/"eve/tools/eve"
+
+def sources():
+    settings={"lci-director":{"command":sys.executable,"args":["-B",str(HERE/"bridge.py")]}}
+    from direction import foundry
+    root=foundry()
+    if root: settings["lci-director"]["args"]+=["--foundry",str(root)]
+    if (HARNESS/"mcp.mjs").is_file():
+        settings["eve-harness"]={"command":node(),"args":[str(HARNESS/"mcp.mjs"),"--read-only"],
+                                 "env":{"EVE_HOME":str(STATE/"eve-store")}}
+    if (MIX/"dist/index.js").is_file():
+        settings["eve-mix"]={"command":node(),"args":[str(HERE/"eve.mjs"),"mix-mcp"]}
+    return settings
+
+def extra_patch(include_director=False):
+    rows=[]
+    for key,item in sources().items():
+        if not include_director and key=="lci-director": continue
+        rows.append({"id":"mcp-"+key,"name":"@deepseek-ai/dsh-mcp-client","config":{
+            "serverName":key,"transport":"stdio",**item,"toolLoading":"on-demand","startupTimeoutMs":60000}})
+    roots=[str(HERE/"plugin/skills")]
+    if (CREATIVE/"packs").is_dir(): roots.append(str(CREATIVE/"packs"))
+    rust=CREATIVE/"fframes/skills"
+    if (rust/"fframes-video/SKILL.md").is_file(): roots.append(str(rust))
+    if include_director:
+        # Overlay for an existing mdl profile. Preserve existing skill roots and Open* servers.
+        return "- insert: "+json.dumps(rows)+"\n"
+    patch="- id: skill-filesystem\n  config:\n    customSkillDirs: "+json.dumps(roots)+"\n"
+    if rows: patch+="- insert: "+json.dumps(rows)+"\n"
+    return patch
+
+def remote(name,q):
+    need(name in ("templates","parts","styles","exchange","doctor"),"Unknown Eve read")
+    proc=subprocess.run([node(),str(HERE/"eve.mjs"),name,q],capture_output=True,timeout=40)
+    need(proc.returncode==0,"Eve tool unavailable. Run eve_install.py and check the selected build.")
+    r=json.loads(proc.stdout)
+    if name=="doctor": r.pop("templates",None)
+    return r
+
+def health():
+    import engines, creative_mcp
+    from catalog import PINNED
+    available=skills()
+    res={"team":{"enabled":True,"lead":1,"maximum_children":7,"depth":1,"effort":"max"},
+         "skills":len(available),"pinned":len(PINNED.keys()&available.keys()),"missing":sorted(PINNED.keys()-available.keys()),
+         "registry_installed":(CREATIVE/"registry/node_modules/skills/package.json").exists(),
+         "configured":sorted(set(sources()) | set(creative_mcp.servers())),"engines":engines.doctor()}
+    if (HARNESS/"web/catalog.json").exists():res["eve"]=remote("doctor","")
+    return res
+
+def configure():
+    """No mutation of existing accounts or profiles."""
+    import native
+    from direction import foundry
+    STATE.mkdir(parents=True,exist_ok=True)
+    rows=sources()
+    import creative_mcp
+    if hasattr(creative_mcp,"servers"):
+        extra=creative_mcp.servers()
+        if isinstance(extra,dict):
+            for k,v in extra.items():
+                if isinstance(v,dict) and "command" in v: rows[k]={x:v[x] for x in ("command","args","env","cwd") if x in v}
+    outputs={"director.mcp.json":json.dumps({"mcpServers":rows},indent=2),
+             "director-native.patch.yml":native.config(foundry()),
+             "director-mdl.patch.yml":extra_patch(True)}
+    for file,data in outputs.items(): (STATE/file).write_text(data,encoding="utf8")
+    # A local plugin contains the instructions and machine-specific server commands.
+    import shutil
+    plugin=STATE/"director-plugin"
+    shutil.copytree(HERE/"plugin",plugin,dirs_exist_ok=True)
+    (plugin/".mcp.json").write_text(outputs["director.mcp.json"],encoding="utf8")
+    return {"files":[str(STATE/p) for p in outputs],"mcp":sorted(rows),"plugin":str(plugin)}
+
+def main():
+    a=argparse.ArgumentParser(description=__doc__)
+    a.add_argument("verb",choices=["doctor","configure","search","read","find","route","templates","parts","styles","exchange"])
+    a.add_argument("query",nargs="?",default="")
+    a.add_argument("--lane",default="motion")
+    o=a.parse_args()
+    funcs={"doctor":health,"configure":configure,"search":lambda:search(o.query),"read":lambda:document(o.query),
+           "route":lambda:resolve(o.lane,o.query),"find":lambda:public_find(o.query)}
+    result=funcs[o.verb]() if o.verb in funcs else remote(o.verb,o.query)
+    print(json.dumps(result,indent=2))
+if __name__=="__main__":
+    try: main()
+    except (ValueError,KeyError,OSError,subprocess.SubprocessError) as exc: sys.exit(str(exc))
