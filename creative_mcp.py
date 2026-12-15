@@ -21,13 +21,46 @@ RUNTIME = "od-stdio.mjs"
 PREFIX = ("od://design-systems/", "od://skills/")
 
 
+WORKSTATION = HERE / ".state" / "workstation.json"
+BROWSERS = ("/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium",
+            "/usr/bin/chromium-browser", "/opt/microsoft/msedge/msedge",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+
+
 def node():
     local = HERE / ".runtime/node_modules/node-win-x64/bin/node.exe"
     return shutil.which("node") or (str(local) if local.is_file() else None)
 
 
+def browser():
+    for candidate in (os.environ.get("MOTION_BROWSER_PATH"), *BROWSERS):
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return None
+
+
+def recorded():
+    try:
+        return json.loads(WORKSTATION.read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def record():
+    """Keep the workstation paths so a later configure without the environment keeps them."""
+    entries = {k: os.environ[k] for k in ("DIRECTOR_OPENDESIGN", "DIRECTOR_OPENMOTION") if os.environ.get(k)}
+    if not entries:
+        return recorded()
+    state = recorded() | entries
+    WORKSTATION.parent.mkdir(parents=True, exist_ok=True)
+    WORKSTATION.write_text(json.dumps(state, indent=2) + "\n", encoding="utf8")
+    return state
+
+
 def motion_path():
-    return Path(os.environ.get("DIRECTOR_OPENMOTION", r"D:\VerstakPrivate\openmotion")).resolve()
+    return Path(os.environ.get("DIRECTOR_OPENMOTION") or recorded().get("DIRECTOR_OPENMOTION")
+                or r"D:\VerstakPrivate\openmotion").resolve()
 
 
 def servers():
@@ -44,11 +77,14 @@ def servers():
     om = motion_path()
     if ((om / "mcp.ts").is_file() and (om / "node_modules").is_dir()
             and (om / "library/templates/catalog/catalog.json").is_file()):
+        env = {"MOTION_DATA_DIR": str(ROOT / "motion"), "OPENMOTION_TELEMETRY": "0",
+               "MOTION_TEMPLATE_SOURCE": "repository"}
+        if browser():
+            env["MOTION_BROWSER_PATH"] = browser()
         result[MOTION] = {
             "command": js, "args": ["--experimental-strip-types", str(om / "mcp.ts")],
             "cwd": str(om),
-            "env": {"MOTION_DATA_DIR": str(ROOT / "motion"), "OPENMOTION_TELEMETRY": "0",
-                    "MOTION_TEMPLATE_SOURCE": "repository"},
+            "env": env,
         }
     return result
 
@@ -392,7 +428,8 @@ def prepare():
     import urllib.request
     import yaml  # Only needed for the build. Uses SafeLoader for the upstream pnpm lock.
 
-    source = Path(os.environ.get("DIRECTOR_OPENDESIGN", r"D:\SkillRepos\nexu-io_open-design"))
+    source = Path(os.environ.get("DIRECTOR_OPENDESIGN") or recorded().get("DIRECTOR_OPENDESIGN")
+                  or r"D:\SkillRepos\nexu-io_open-design")
     esbuild = motion_path() / "node_modules/esbuild"
     if not node() or not esbuild.is_dir() or not source.is_dir():
         raise RuntimeError("Missing Node, OpenDesign source, or OpenMotion esbuild. See MCP.md.")

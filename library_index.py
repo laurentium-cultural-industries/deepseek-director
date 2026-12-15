@@ -1,11 +1,12 @@
 """Offline Motion Foundry lookup. No network access. Pillow only for --sheet."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import unicodedata
 
-DEFAULT = Path(r"D:\render\film-90s\motion-foundry")
+DEFAULT = Path(os.environ.get("LCI_FOUNDRY", r"D:\render\film-90s\motion-foundry"))
 PRIVATE = re.compile(r"video[-_ ]?0?7\b|personal[-_ ]stills|lexi-1318-videos\b", re.I)
 # Small, explicit vocabulary for the studio. Unmapped words still match literally.
 TERMS = """
