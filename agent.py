@@ -1,4 +1,4 @@
-"""Director worker port. Local CLI and newline-delimited MCP stdio share one dispatcher."""
+"""Director worker and supervisor ports. Local CLI and newline-delimited MCP stdio share one dispatcher."""
 import argparse, contextlib, hashlib, io, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 import director, focus, handoff, steering
@@ -6,6 +6,9 @@ from receipts import need, read, write, digest
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("DIRECTOR_AGENT_ROOT", Path.home()/"Director-work")).resolve()
+ROOTS = [Path(x).resolve() for x in os.environ.get("DIRECTOR_ROOTS","").split(os.pathsep) if x]
+GATES = os.environ.get("DIRECTOR_GATE_FILE","")
+GATE_ENV = re.compile(r"^(PATH|HOME|LANG|LC_.*|TMPDIR|TEMP|TMP|SYSTEMROOT|PYTHONDONTWRITEBYTECODE)$",re.I)
 SCHEMA = "director.job/1"
 SLUG = "^[a-z][a-z0-9-]{0,47}$"
 FILE = "^[A-Za-z][A-Za-z0-9_-]{0,60}[.](js|mjs|cjs|py|html|json|svg)$"
@@ -21,14 +24,29 @@ ACTIONS = {
  "director_deliver":("Deliver a local edit, or supply source for the assigned file. Use the latest token. A supervisor decides acceptance.",dict(**ID,worker=ID["id"],token=string(64,"^[a-f0-9]{64}$"),note=string(1024)),{"source":string(MAX)}),
  "director_check":("Run the fixed static file check and record its receipt on a delivery. No submitted code runs.",ID,{}),
 }
-def tool_list():
+NAME = "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
+JOBID = {"id":string(80,NAME)}
+PATH = string(1024)
+SUPERVISOR = {
+ "director_init":("Prepare and open a handoff job on an existing worktree under DIRECTOR_ROOTS. gates is a comma-separated list of names from DIRECTOR_GATE_FILE. No model is called.",
+   dict(**JOBID,cwd=PATH,lane={"type":"string","enum":list(director.LANES)},task=string(6000),worker=ID["id"],focus=string(80,NAME),
+        gates=string(400,"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}(,[A-Za-z0-9][A-Za-z0-9._-]{0,79}){0,15}$")),{"cause":string(1024)}),
+ "director_status":("Read the next supervisor action for a job.",JOBID,{}),
+ "director_gate":("Run a gate recorded at init. Its argument list must still be approved in DIRECTOR_GATE_FILE.",dict(**JOBID,name=string(80,NAME)),{}),
+ "director_review":("Record accept or revise. Accept requires opened true after you opened the actual output, plus any web or film proof the lane needs.",
+   dict(**JOBID,decision={"type":"string","enum":["accept","revise"]},reviewer=string(80),note=string(1024)),
+   {"opened":{"type":"boolean"},"web":PATH,"film_report":PATH,"film_movie":PATH}),
+ "director_resume":("Resume after a revise decision with one correction, or with reviewed frame notes and the exact movie.",JOBID,
+   {"correction":string(1024),"notes":PATH,"movie":PATH}),
+}
+def tool_list(table=ACTIONS):
     return [dict(name=k,description=d,inputSchema=dict(type="object",properties={**r,**o},required=list(r),additionalProperties=False),
-                 annotations=dict(readOnlyHint=k=="director_next",destructiveHint=False,openWorldHint=False))
-            for k,(d,r,o) in ACTIONS.items()]
+                 annotations=dict(readOnlyHint=k in ("director_next","director_status"),destructiveHint=False,openWorldHint=False))
+            for k,(d,r,o) in table.items()]
 
-def validate(name,a):
-    need(name in ACTIONS and isinstance(a,dict),"Unknown tool or malformed arguments")
-    _,req,opt = ACTIONS[name]
+def validate(name,a,table=ACTIONS):
+    need(name in table and isinstance(a,dict),"Unknown tool or malformed arguments")
+    _,req,opt = table[name]
     need(req.keys()<=a.keys()<= (req.keys()|opt.keys()),"Missing or extra fields")
     for k,v in a.items():
         spec=(req|opt)[k]
@@ -124,7 +142,69 @@ def call(name,a):
             os.replace(tmp,path)
         return handoff.finish(folder/"handoff",read(folder/"job.json"),p["worker"],a["note"])
 
-def rpc(q):
+def confine(p):
+    need(ROOTS,"DIRECTOR_ROOTS is not set. Paths are refused.")
+    r=Path(p).resolve()
+    need(Path(p).is_absolute() and any(r==x or x in r.parents for x in ROOTS),"Path outside DIRECTOR_ROOTS")
+    return str(r)
+
+def approved(name,argv=None,focus=None):
+    if argv is not None and focus and argv==gate_args(focus): return argv
+    try: listed=read(Path(GATES)).get(name) if GATES else None
+    except (OSError,ValueError,AttributeError): listed=None
+    need(isinstance(listed,list) and listed and all(isinstance(x,str) and x for x in listed),"Gate not approved in DIRECTOR_GATE_FILE: "+name)
+    need(argv is None or argv==listed,"Recorded gate differs from DIRECTOR_GATE_FILE: "+name)
+    return listed
+
+def gate(key,name):
+    j=read(director.BASE/key/"job.json")
+    need(j["id"]==key and name in j["gates"],"No such gate recorded for this job")
+    argv=approved(name,j["gates"][name],j.get("focus"))
+    env={k:v for k,v in os.environ.items() if GATE_ENV.match(k)}
+    env["DIRECTOR_STATE"]=str(director.BASE)
+    # A child process keeps service credentials and the MCP stream away from worker-edited code, and bounds a hung gate.
+    with subprocess.Popen([sys.executable,"-B",str(HERE/"director.py"),"gate",key,name,"--",*argv],cwd=HERE,env=env,text=True,
+                          stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True) as proc:
+        try: out,err=proc.communicate(timeout=900)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid,9) if hasattr(os,"killpg") else proc.kill()
+            proc.communicate()
+            raise ValueError("Gate timed out after 900 s")
+    need(proc.returncode==0,err.strip()[-400:] or "Gate failed")
+    return json.loads(out)
+
+def supervise(name,a):
+    validate(name,a,SUPERVISOR)
+    key=a["id"]
+    if name=="director_init":
+        folder=director.BASE/key
+        cwd=confine(a["cwd"])
+        argv=["--cwd="+cwd,"--engine=handoff","--worker="+a["worker"],"--lane="+a["lane"],"--focus="+a["focus"],
+              "--task="+a["task"],"--cause="+a.get("cause","")]
+        gates={g:approved(g) for g in a["gates"].split(",")}
+        need(len(gates)==a["gates"].count(",")+1,"Duplicate gate")
+        if not folder.exists(): invoke("init",key,*argv,*["--require="+g+"="+json.dumps(v) for g,v in gates.items()])
+        j=read(folder/"job.json")
+        want=dict(cwd=cwd,engine="handoff",worker=a["worker"],lane=a["lane"],focus=a["focus"],task=a["task"],gates=gates)
+        need(all(j[k]==v for k,v in want.items()),"ID already has a different assignment")
+        need(not director.run_dir(folder,j).exists(),"Job already started. Use director_status.")
+        return invoke("start",key)
+    if name=="director_status": return invoke("next",key)
+    if name=="director_gate": return gate(key,a["name"])
+    if name=="director_review":
+        film=[k for k in ("film_report","film_movie") if k in a]
+        need(len(film) in (0,2),"Supply film_report and film_movie together")
+        argv=["--reviewer="+a["reviewer"],"--note="+a["note"]]+(["--opened"] if a.get("opened") else [])
+        if "web" in a: argv.append("--web="+confine(a["web"]))
+        if film: argv+=["--film",confine(a["film_report"]),confine(a["film_movie"])]
+        return invoke("review",key,a["decision"],*argv)
+    if "correction" in a:
+        need("notes" not in a and "movie" not in a,"Supply a correction or notes with movie, not both")
+        return invoke("resume",key,"--",a["correction"])
+    need("notes" in a and "movie" in a,"Supply a correction or notes with movie")
+    return invoke("resume",key,"--notes",confine(a["notes"]),confine(a["movie"]))
+
+def rpc(q,table=ACTIONS,handler=call):
     rid=q.get("id") if isinstance(q,dict) else None
     def error(code,message): return dict(jsonrpc="2.0",id=rid,error=dict(code=code,message=message))
     if not isinstance(q,dict) or q.get("jsonrpc")!="2.0" or not isinstance(q.get("method"),str):
@@ -139,17 +219,18 @@ def rpc(q):
         version=params.get("protocolVersion")
         result=dict(**info,protocolVersion=version if version in versions else versions[0])
     elif m=="ping": result={}
-    elif m=="tools/list": result={"tools":tool_list()}
+    elif m=="tools/list": result={"tools":tool_list(table)}
     elif m=="tools/call":
         try:
-            val=call(params.get("name"),params.get("arguments",{}))
+            val=handler(params.get("name"),params.get("arguments",{}))
             result=dict(content=[dict(type="text",text=json.dumps(val,ensure_ascii=False))])
         except Exception as e:
             result=dict(isError=True,content=[dict(type="text",text=str(e)[:400])])
     else: return error(-32601,"Unknown method")
     return dict(jsonrpc="2.0",id=rid,result=result)
 
-def serve():
+def serve(supervisor=False):
+    table,handler=(SUPERVISOR,supervise) if supervisor else (ACTIONS,call)
     stream=sys.stdin.buffer
     while True:
         line=stream.readline(4194305)
@@ -158,7 +239,7 @@ def serve():
             if len(line)>4194304:
                 while line and not line.endswith(b"\n"): line=stream.readline(4194305)
                 raise ValueError("Message too large")
-            reply=rpc(json.loads(line))
+            reply=rpc(json.loads(line),table,handler)
         except (ValueError,RecursionError):
             reply=dict(jsonrpc="2.0",id=None,error=dict(code=-32700,message="Invalid JSON or packet over 4 MiB"))
         if reply is not None: print(json.dumps(reply),flush=True)
@@ -166,13 +247,13 @@ def serve():
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="op",required=True)
-    sub.add_parser("serve")
+    sub.add_parser("serve").add_argument("--supervisor",action="store_true",help="Serve supervisor actions instead of worker actions")
     sub.add_parser("config")
     sub.add_parser("codex").add_argument("--check",action="store_true")
     sub.add_parser("start").add_argument("packet",type=Path)
     sub.add_parser("call").add_argument("tool",choices=ACTIONS)
     a=parser.parse_args()
-    if a.op=="serve": return serve()
+    if a.op=="serve": return serve(a.supervisor)
     if a.op in ("config","codex"):
         val={"mcpServers":{"director":{"command":sys.executable,"args":["-B",str(HERE/"agent.py"),"serve"],
              "env":{"DIRECTOR_STATE":str(director.BASE),"DIRECTOR_AGENT_ROOT":str(ROOT)}}}}

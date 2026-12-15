@@ -68,6 +68,70 @@ class TestPort(unittest.TestCase):
         self.assertTrue(c["isError"])
         self.assertEqual(json.loads(d["content"][0]["text"])["action"],"edit")
 
+class TestSupervisor(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name).resolve()
+        self.work=self.root/"work"
+        self.work.mkdir()
+        for argv in (["init","-q"],["-c","user.name=t","-c","user.email=t@t","commit","-q","--allow-empty","-m","init"]):
+            subprocess.run(["git",*argv],cwd=self.work,check=True)
+        self.gate=[sys.executable,"-B","-c","import ast,os,sys;ast.parse(open('hello.py').read());sys.exit(3 if 'FAKE_KEY' in os.environ else 0)"]
+        self.file=self.root/"gates.json"
+        self.file.write_text(json.dumps({"syntax":self.gate}))
+        for obj,key,v in ((agent,"ROOT",self.root/"jobs"),(director,"BASE",self.root/"state"),(agent,"ROOTS",[self.root]),(agent,"GATES",str(self.file))):
+            p=patch.object(obj,key,v)
+            p.start();self.addCleanup(p.stop)
+        p=patch.dict(os.environ,FAKE_KEY="must-not-leak")
+        p.start();self.addCleanup(p.stop)
+        self.job=dict(id="hello",cwd=str(self.work),lane="code",task="Write hello.py.",worker="astra",focus="hello.py",gates="syntax")
+        self.key=dict(id="hello")
+    def deliver(self,text):
+        (self.work/"hello.py").write_text(text)
+        agent.invoke("deliver","hello","--worker","astra","--note","Wrote it.")
+    def review(self,decision,**extra):
+        return agent.supervise("director_review",dict(**self.key,decision=decision,reviewer="critic",note="Checked hello.py.",**extra))
+    def test_cycle(self):
+        agent.supervise("director_init",self.job)
+        with self.assertRaises(ValueError): agent.supervise("director_init",self.job)
+        with self.assertRaises(ValueError): agent.supervise("director_init",dict(self.job,id="other",task="x",gates="syntax,syntax"))
+        self.deliver("print('hi')\n")
+        self.assertEqual(agent.supervise("director_status",self.key)["action"],"run_checks")
+        self.assertEqual(agent.supervise("director_gate",dict(**self.key,name="syntax"))["code"],0)
+        self.review("revise")
+        with self.assertRaises(ValueError): agent.supervise("director_resume",self.key)
+        agent.supervise("director_resume",dict(**self.key,correction="Add a docstring."))
+        self.deliver('"""Hello."""\nprint("hi")\n')
+        with self.assertRaises(ValueError): self.review("accept")
+        agent.supervise("director_gate",dict(**self.key,name="syntax"))
+        self.assertTrue(self.review("accept",opened=True)["opened"])
+        self.assertEqual(agent.supervise("director_status",self.key)["action"],"review_recorded")
+    def test_refusals(self):
+        for args in [dict(gates="unknown"),dict(cwd=str(self.root.parent)),dict(cwd="work"),dict(engine="native"),dict(lane="nope")]:
+            with self.assertRaises(ValueError): agent.supervise("director_init",dict(self.job,**args))
+        with patch.object(agent,"ROOTS",[]),self.assertRaises(ValueError): agent.supervise("director_init",self.job)
+        self.assertFalse(director.BASE.exists())
+        agent.supervise("director_init",self.job)
+        self.deliver("print(1)\n")
+        with self.assertRaises(ValueError): agent.supervise("director_gate",dict(**self.key,name="other"))
+        self.file.write_text(json.dumps({"syntax":["sh","-c","exit 0"]}))
+        with self.assertRaises(ValueError): agent.supervise("director_gate",dict(**self.key,name="syntax"))
+        with self.assertRaises(ValueError): agent.supervise("director_deliver",dict(**self.key,worker="astra",token="0"*64,note="x"))
+    def test_worker_port_job(self):
+        a=agent.call("director_start",dict(id="type-study",worker="astra",lane="code",target="letters.json",task="Arrange."))
+        agent.call("director_deliver",dict(id="type-study",worker="astra",token=a["token"],note="Done.",source="[1]"))
+        self.assertEqual(agent.supervise("director_gate",dict(id="type-study",name="structure"))["code"],0)
+        self.assertEqual(agent.supervise("director_status",dict(id="type-study"))["action"],"open_for_review")
+    def test_roles(self):
+        lines=[{"jsonrpc":"2.0","id":i,"method":"tools/list"} for i in range(1)]
+        names={}
+        for flag in ([],["--supervisor"]):
+            out=subprocess.check_output([sys.executable,"-B",str(agent.HERE/"agent.py"),"serve",*flag],input=json.dumps(lines[0]),text=True)
+            names[bool(flag)]={t["name"] for t in json.loads(out)["result"]["tools"]}
+        self.assertEqual(names[True],{"director_init","director_status","director_gate","director_review","director_resume"})
+        self.assertFalse(names[True]&names[False])
+
 class TestDriver(unittest.TestCase):
     def test_thread(self):
         sid="be692d50-1cfb-4c15-aea7-2d6af674bd65"
