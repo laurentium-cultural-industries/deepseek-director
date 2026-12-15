@@ -1,4 +1,4 @@
-# DeepSeek Director 2
+# DeepSeek Director 3
 
 **Laurentium · Operator guide · 15 December 2026**
 
@@ -6,7 +6,9 @@ Start with the thing you want to see. A good first brief for this studio is *Car
 
 ## Open the workbench
 
-On the render desktop, double-click `Open-Director.cmd` or open `D:\LCI-Render\DeepSeek-Director\.creative\ui\index.html` in Edge. The release also contains **Director-Workbench.html** for offline use. Download and open the HTML in a browser if an attachment viewer disables scripts.
+On the render desktop, double-click `Open-Director.cmd` for the full Eve editor. Choose **Designs**, apply a system and press **Motion preview**. The release contains **Director-Eve.html** for portable editing. Download it and open the file in a browser if the attachment viewer disables scripts. Read [the Eve guide](EVE.md) for projects, Mix, SDK sessions, team handoff and recovery.
+
+The smaller player also runs by itself at `.creative/ui/index.html` and in **Director-Workbench.html**. Inside the player follow these steps.
 
 1. Search for **reverse-any-video**, **remotion-elements** or **seam-craft**. Click a result or focus it and press Space. The selected name and its description travel with the cue.
 2. Press Play. Scrub to a feature boundary. Set **Frames per feature** to 45. With four features the sequence is now 180 frames, six seconds at 30 fps. The default is 240 frames.

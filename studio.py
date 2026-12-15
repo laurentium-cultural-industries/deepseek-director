@@ -27,6 +27,12 @@ def extra_patch(include_director=False):
         if not include_director and key=="lci-director": continue
         rows.append({"id":"mcp-"+key,"name":"@deepseek-ai/dsh-mcp-client","config":{
             "serverName":key,"transport":"stdio",**item,"toolLoading":"on-demand","startupTimeoutMs":60000}})
+    endpoint=os.getenv("DIRECTOR_EVE_MCP_URL")
+    if endpoint:
+        need(re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}/eve/v1/mcp",endpoint) and
+             int(endpoint.split(":")[2].split("/")[0])<=65535,"Use the local Eve MCP endpoint")
+        rows.append({"id":"mcp-eve-native","name":"@deepseek-ai/dsh-mcp-client","config":{
+            "serverName":"eve-native","transport":"streamable-http","url":endpoint,"toolLoading":"on-demand"}})
     roots=[str(HERE/"plugin/skills")]
     if (CREATIVE/"packs").is_dir(): roots.append(str(CREATIVE/"packs"))
     rust=CREATIVE/"fframes/skills"

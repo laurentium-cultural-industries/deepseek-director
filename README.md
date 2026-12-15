@@ -1,4 +1,6 @@
-# DeepSeek Director 2
+# DeepSeek Director 3
+
+**[Open the full Eve workbench](EVE.md)** · Run `Open-Director.cmd` on the render workstation. For a DeepSeek-backed Eve session use `Start-Eve.cmd` in a terminal with the provider key. The portable edition is **Director-Eve.html** in the release archive.
 
 **[Start with the user guide](GUIDE.md)** · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skill packs](PACKS.md) · [Workbench](ui/README.md) · [Renderers](ENGINES.md) · [Learning](LEARNING.md)
 

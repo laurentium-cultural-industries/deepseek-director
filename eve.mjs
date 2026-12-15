@@ -75,11 +75,16 @@ async function main(){
   let zip,checks;
   if(hasMix){
     const {createKit,zipProject}=await moduleAt(join(mix,'dist/index.js'));
-    const kit=createKit(),input=await kit.call('eve_from_harness',{project});
+    // Mix 6ac7300 predates the editor's lang field. Keep the full portable file
+    // beside the strict, runnable Mix input for a lossless return to the editor.
+    const {lang,...compatible}=project;
+    const kit=createKit(),input=await kit.call('eve_from_harness',{project:compatible});
     const result=await kit.call('eve_run',input);
     check(result.ok,'Mix acceptance checks failed');
     const built=await kit.call('eve_scaffold',input);
-    check(isDeepStrictEqual(project,JSON.parse(built.files['project.json'])),'Project drifted on exchange');
+    check(isDeepStrictEqual(compatible,JSON.parse(built.files['project.json'])),'Project drifted on exchange');
+    if(lang)built.files['harness/project.json']=JSON.stringify(project,null,2)+'\n';
+    for(const [name,body] of Object.entries(bundle.files))built.files['harness/'+name]=body;
     zip=zipProject(built.files);
     checks={ok:result.ok,files:Object.keys(built.files).length,sha256:createHash('sha256').update(zip).digest('hex')};
   }

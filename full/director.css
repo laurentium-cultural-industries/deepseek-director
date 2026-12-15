@@ -1,0 +1,8 @@
+#director {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px var(--pad);border-block:1px solid var(--line);background:var(--bg);color:var(--fg)}
+#director strong {font-size:14px;letter-spacing:-.03em;font-weight:580;margin-right:6px}
+#director small {font:11px var(--font-mono);color:var(--dim);margin-right:auto}
+#director button,#director select {font:13px var(--font-body);width:auto;max-width:100%;min-height:36px;padding:5px 10px}
+#director select {max-width:200px}
+#inside iframe.director-player {height:68vh;width:100%;border:0;background:#101112}
+#inside .director-answer {width:100%;min-height:96px}
+@media(max-width:740px){#director{gap:6px}#director small{flex-basis:52%}#director select{width:100%;max-width:100%}#director button{flex:auto;min-height:44px}}

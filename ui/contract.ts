@@ -1,9 +1,12 @@
 import {z} from 'zod';
 
 const label=z.string().trim().min(1).max(80);
+const hex=z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const Art=z.strictObject({system:z.string().min(1).max(256),background:hex,foreground:hex,accent:hex});
 export const Skill=z.strictObject({name:label.regex(/^[a-z0-9-]+$/), summary:z.string().max(600), sha256:z.string().regex(/^[a-f0-9]{64}$/)});
 export const Cue=z.strictObject({
   version:z.literal(1),
+  art:Art.optional(),
   project:z.strictObject({
     brief:z.string().trim().min(1).max(8000), template:label, design:label,
     component:z.string().max(240).nullable(), features:z.array(label).min(1).max(12)

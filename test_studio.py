@@ -29,6 +29,17 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(j["team_plan"][3]["blockedBy"],["visual","behaviour"])
         self.assertTrue(j["team_plan"][4]["readOnly"])
 
+    def test_native_eve_endpoint(self):
+        url="http://127.0.0.1:49183/eve/v1/mcp"
+        with patch.dict(os.environ, DIRECTOR_EVE_MCP_URL=url):
+            for mode in (True,False):
+                patch_text=studio.extra_patch(mode)
+                self.assertIn(url,patch_text)
+                self.assertIn("streamable-http",patch_text)
+        for bad in ["http://127.0.0.1:70000/eve/v1/mcp",url+"?token=test","https://example.net/eve/v1/mcp"]:
+            with patch.dict(os.environ,DIRECTOR_EVE_MCP_URL=bad):
+                with self.assertRaises(ValueError):studio.extra_patch()
+
     def test_overlapping_scopes(self):
         for first,second in [("src","src/ui"),("a/a","A"),("../work","ok")]:
             with self.assertRaises(ValueError):self.runjob("--visual-scope",first,"--behaviour-scope",second)

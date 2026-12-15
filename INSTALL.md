@@ -39,7 +39,7 @@ python -B -m unittest discover
 node test-web.cjs
 ```
 
-4. Open `.creative/ui/index.html`. For a separate compatible plugin client load `.state/director-plugin` or merge `.state/director.mcp.json` for MCP alone. Review absolute paths and avoid duplicate server names. Credentials belong in the host's secret store. The native model path requires `DEEPSEEK_API_KEY` in the launching process. None of the checks above require a model.
+4. Run `node full/prepare.mjs --install`, then `node full/build.mjs` and `node full/browser.mjs`. Open `Open-Director.cmd` for the complete editor. See [EVE.md](EVE.md) for the server and the SDK test. For a separate compatible plugin client load `.state/director-plugin` or merge `.state/director.mcp.json` for MCP alone. Review absolute paths and avoid duplicate server names. Credentials belong in the host's secret store. The native model path requires `DEEPSEEK_API_KEY` in the launching process. None of the checks above require a paid model.
 
 ## Portability and undo
 

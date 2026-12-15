@@ -1,4 +1,18 @@
-# Director 2 validation · 15 December 2026
+# Director 3 · Eve acceptance · 15 December 2026
+
+The Windows workstation ran 65 Python tests successfully. The second host ran 63 with two inventory checks skipped. The pinned dsh 0.3.0-rc.2 configuration dump accepted the optional native Eve MCP row. All commands below ran locally.
+
+| Area | Observed result |
+|---|---|
+| Editor | A 5,204,508-byte standalone build includes the original interface and font licences. The catalog held 310 systems, 22 templates and 5,491 parts. All 310 supplied six-digit background, foreground and accent values. The player catalogue held 60 skills. |
+| Edge | The portable and desktop variants passed at 1440 and 390 CSS pixels. The test selected coding-agent, switched to French, filled a project, swapped УДАР → Swiss → УДАР, opened gallery and history, and downloaded a handoff and an eight-file build. The embedded player reported the УДАР style. Edge logged a focus permissions warning in the isolated preview. The player rendered. |
+| Team handoff | The desktop test created an unstarted motion job in temporary state. Its brief hash and final folder path matched. The team included lead, scene, timing and visual review. Mix checks passed, 49 files, SHA-256 `2cdf73b4b0aa3f1044a0967817c30fd6c0ceeb1b8aabf3125ad584eafd50eda3`. The French project survived in harness/project.json. |
+| Eve SDK | Eve 1.11.0 built locally with sandbox prewarm skipped. The live HTTP development host used a disposable AI SDK fixture. The tool returned 22 template IDs, the replay cursor advanced to 14, and the second turn completed. The Director integration rejected an unauthorized call, an incorrect digest and a repeated send. Restarting Director preserved the binding and reply. The new revision used the same session, then ended it. |
+| Eve MCP | Five tools advertised. A real `schedule_cut` call returned consecutive intervals [0,12) and [12,30), one second at 30 fps. No model was used for that tool call. |
+
+The desktop had no DeepSeek provider key. No billable DeepSeek response, model quality, cloud deployment, production authentication or live team was tested. Session tests replaced only the model, with the original Eve SDK and development host. The first cold SDK run needed several minutes and exposed the missing just-bash dependency. The pinned installation includes it. For source details and reproduction see [EVE.md](EVE.md).
+
+## Director 2 validation · 15 December 2026
 
 ## Installed studio
 
