@@ -49,6 +49,17 @@ def invoke(*args):
 def gate_args(filename):
     return [sys.executable,"-I","-B",str(HERE/"source_check.py"),filename]
 
+def valid_structure_gate(gates,filename):
+    expected=gate_args(filename)
+    if not isinstance(gates,dict) or list(gates.keys())!=["structure"]: return False
+    cmd=gates["structure"]
+    if cmd==expected: return True
+    if not (isinstance(cmd,list) and len(cmd)==5 and Path(cmd[0]).resolve()==Path(expected[0]).resolve()
+            and cmd[1:3]==["-I","-B"] and cmd[4]==filename):
+        return False
+    sc=Path(cmd[3])
+    return sc.name=="source_check.py" and sc.is_file() and not sc.is_symlink() and digest(sc)==digest(HERE/"source_check.py")
+
 def new(a,folder,cwd):
     need(not cwd.exists() and not cwd.is_symlink(),"Workspace exists. Choose a new ID.")
     cwd.mkdir(parents=True)
@@ -66,7 +77,7 @@ def load(folder,cwd):
     validate("director_start",p)
     j=read(folder/"job.json")
     need(p["id"]==folder.name==j["id"] and j["cwd"]==str(cwd) and j["engine"]=="handoff" and j["focus"]==p["target"]
-         and j["gates"]=={"structure":gate_args(p["target"])} and all(p[k]==j[k] for k in ("lane","task","worker")),
+         and valid_structure_gate(j.get("gates"),p["target"]) and all(p[k]==j[k] for k in ("lane","task","worker")),
          "Packet or gate changed")
     path=focus.target(cwd,p["target"])
     need(not path.exists() or path.stat().st_size<=MAX,"Target over 512 KiB")
@@ -104,7 +115,9 @@ def call(name,a):
     if name=="director_check":
         current=state(folder,p,path)
         need(current["action"] in ("run_checks","open_for_review"),"No pending submission")
-        if current["action"]=="run_checks": invoke("gate",key,"structure","--",*gate_args(path.name))
+        if current["action"]=="run_checks":
+            cmd=read(folder/"job.json")["gates"]["structure"]
+            invoke("gate",key,"structure","--",*cmd)
         return state(folder,p,path)
     need(a["worker"]==p["worker"],"Wrong worker")
     steering.pack(a["note"])

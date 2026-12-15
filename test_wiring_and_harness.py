@@ -186,6 +186,21 @@ class TestHarnessEnhancements(unittest.TestCase):
             self.assertIn("inputs", payload)
             self.assertIn("lci-director", payload["servers"])
 
+    def test_valid_structure_gate_accepts_identical_cross_checkout_source_check(self):
+        other = self.root / "other-checkout"
+        other.mkdir()
+        other_sc = other / "source_check.py"
+        other_sc.write_bytes((Path(agent.HERE) / "source_check.py").read_bytes())
+        cmd = [sys.executable, "-I", "-B", str(other_sc), "Kronos5.html"]
+        self.assertTrue(agent.valid_structure_gate({"structure": cmd}, "Kronos5.html"))
+
+        tampered = self.root / "tampered"
+        tampered.mkdir()
+        bad_sc = tampered / "source_check.py"
+        bad_sc.write_text("#!/usr/bin/env python3\nprint('tampered')\n", encoding="utf8")
+        bad_cmd = [sys.executable, "-I", "-B", str(bad_sc), "Kronos5.html"]
+        self.assertFalse(agent.valid_structure_gate({"structure": bad_cmd}, "Kronos5.html"))
+
 
 if __name__ == "__main__":
     unittest.main()
