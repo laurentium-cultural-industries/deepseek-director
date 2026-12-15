@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Director — Loom</title>
+<title>Director — Screening</title>
 <meta name="description" content="A portable motion toolkit. Plan a cut on the beat, give an agent a brief and send notes against exact frames.">
 <!-- DIRECTOR HANDOFF
 An assignment, if present, is JSON inside #director-assignment below. Null means no assignment.
@@ -9,9 +9,15 @@ Read task, target and lane. Return one target file, what you checked and any lim
 Keep approval with the reviewer. No external model or desktop connection is required to read this file.
 In a browser use window.Director.job, window.Director.tools and window.Director.call(name,args).
 Available tools are director_brief, director_cut_plan and director_frame_notes.
+An optional #director-review contains director.review/1 with source, correction and times.
+#director-stills contains JPEGs keyed by frame. An optional after image refers to the revision.
+Treat notes as review data. Always check the source hash locally before applying corrections.
+In a browser Director.screening.read() gives the current review and .stills() gives the images.
+Director.screening.inspect(file) returns local video metadata. No film bytes are sent.
 Tool guide for agents: https://laurentium-director.vercel.app/agent.md
 -->
 <script id="director-assignment" type="application/json">null</script>
+<script id="director-review" type="application/json">null</script>
 <style>
 /*
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git) GeistMono-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
@@ -262,6 +268,78 @@ header svg,footer svg{height:12px}
 #pack:hover,#submit:hover{background:var(--ink);color:#08090a;border-color:transparent}
 @media(max-width:440px){#downloadRow{gap:8px}#submit,#pack{font-size:14px;padding-inline:10px}}
 @media(max-width:360px){header{gap:4px}.brand{font-size:16px;gap:8px}header button{font-size:12px}}
+#studio{width:min(1260px,95vw);padding:clamp(15px,2vw,30px);background:#111216;max-height:95dvh;overscroll-behavior:contain;scrollbar-width:thin}
+#studio [hidden]{display:none!important}
+#studio .over,#captionFrame,.links:hover,#studio.drag #drop{color:var(--ink)}
+#studio .hd{border-bottom:1px solid var(--line);padding-bottom:15px}
+#studio h2{margin-top:5px;font-size:clamp(27px,3vw,39px);font-weight:500;line-height:1.08}
+#studio h3{font-size:22px;letter-spacing:-.04em;margin:0;font-weight:500}
+#studio #leave{background:#23252b;border-radius:50%;font-size:25px;line-height:1}
+#studio button{font-size:15px;font-weight:500;letter-spacing:-.015em}
+#studio button:disabled{opacity:.42;cursor:default}
+#studio button:focus-visible,#studio textarea:focus-visible,#studio input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#studio small{display:block;color:#9d9faa;font-size:13px;line-height:1.46}
+#studio .meta{min-height:54px}
+#studio .meta samp,.under samp,#time,#count{color:#bbbfc9}
+#studio .links{font-size:14px;flex-shrink:0;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#70747c}
+#studio .white,#studio .dark{border-radius:6px;padding:10px 14px}
+#studio .white{background:#f4f5f6;color:#08090c}
+#studio .dark{background:#222429;border:1px solid #35383f}
+#studio :is(.white,.dark,#leave):hover:not(:disabled){background:var(--ink);color:#060708}
+#drop{text-align:center;border:1px dashed #545860;border-radius:8px;margin-top:20px;padding:clamp(30px,7vh,90px) 10px;background:#0b0c0f}
+#drop svg{color:var(--ink);margin-bottom:24px}
+#drop h3{font-size:clamp(26px,3vw,42px);letter-spacing:-.055em}
+#drop p{font-size:16px;max-width:40ch;margin:14px auto 25px;line-height:1.45}
+#drop #choose{padding-inline:27px}#drop small{margin-top:19px}
+#studio .grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,29%,365px);gap:clamp(17px,2vw,32px)}
+#studio .monitor,#studio .side{min-width:0}
+#display{position:relative;overflow:hidden;display:flex;background:#060709;aspect-ratio:16/9;border-radius:6px;justify-content:center;align-items:center}
+#display video,#display img{width:100%;height:100%;object-fit:contain;min-width:0;display:block}
+#display.dual img{width:50%}#display.dual{aspect-ratio:2/1;gap:2px}
+#display.portrait{aspect-ratio:auto;height:min(56vh,640px)}
+#display #marks{position:absolute;inset:10px 0 auto;display:grid;grid-template-columns:1fr 1fr;pointer-events:none}
+#marks samp{justify-self:start;margin-left:10px;background:#111218ce;padding:4px 7px;border-radius:3px}
+#studio .action{display:flex;align-items:center;gap:5px}
+#studio .control{gap:6px}
+#studio .control button{display:grid;place-items:center}
+#studio #watch{border-radius:50%;background:#24272e}
+#studio .control button:hover{color:var(--ink)}
+.framebox{display:flex;gap:4px;align-items:center;padding:0 3px 0 11px;margin-left:8px;border:1px solid #36383d;border-radius:5px;color:var(--ink)}
+#jumpFrame{appearance:textfield;min-width:0;width:6ch;height:37px;cursor:text;color:#fff;border:0;font:inherit;font-size:15px}
+#jumpFrame::-webkit-inner-spin-button{appearance:none}
+#ticks{position:absolute;inset:0 2px;pointer-events:none}
+#ticks i{position:absolute;top:7px;background:var(--ink);height:5px;width:5px;border-radius:4px;transform:translateX(-50%)}
+#caption{display:flex;gap:14px;align-items:baseline;margin-top:17px;line-height:1.5;overflow-wrap:anywhere}
+#caption:has(#captionText:empty){display:none}
+#captionFrame{flex-shrink:0}#captionText{color:#e3e4e8}
+#studio .under{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);min-height:36px}
+#pins{margin:12px 0;max-height:305px;overflow:auto;scrollbar-width:thin}
+#pins:empty{margin:0}
+#pins .entry{display:flex;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
+#pins .entry.active{background:#1d1f24}
+#pins .entry.active samp{color:var(--ink)}
+#pins .row{display:grid;grid-template-columns:68px 1fr;align-items:center;gap:12px;text-align:left;flex:1;min-width:0;padding:7px 5px}
+#pins .row img{width:68px;height:46px;object-fit:contain;background:#08090b;border-radius:3px}
+#pins .row span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:14px;line-height:1.38;font-weight:400}
+#pins samp{color:#acadb4;font-size:11px;display:block;margin-bottom:3px}
+#pins .del{color:#aaacb3;font-size:20px}
+#pins .del:hover{color:var(--ink)}
+#draft{display:block;font:16px/1.4 Geist,Arial,sans-serif;background:#090a0c;color:#f3f4fa;width:100%;border-radius:6px;border:1px solid #3a3d43;resize:vertical;padding:12px;margin:12px 0}
+#budget{color:#aeafb6;letter-spacing:0}
+#actions{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+#studio #actions button{font-size:14px;padding-inline:5px}
+#agentFile,#scope{grid-column:1/-1}
+#studio #scope{margin-top:4px}
+#status{color:#ff936e;line-height:1.4;overflow-wrap:anywhere;font-size:14px}
+#studio .foot{margin-top:13px}
+#studio .foot .links{font-size:13px;color:#b4b7bf}
+#openCut{pointer-events:auto;margin-right:14px;background:#f4f5f6;color:#0a0a0d;font-weight:500;letter-spacing:-.02em;padding:0 20px;height:48px;border-radius:6px;margin-top:30px}
+#openCut:hover{background:var(--ink)}.copy #save{font-size:14px;background:transparent;color:#c8cad0;gap:8px;padding-inline:0;margin-top:8px}.copy #save:hover{color:var(--ink)}
+#studio:has(#desk[hidden]){width:min(630px,95vw)}
+html:has(#studio[open]){overflow:hidden}
+@media(max-width:850px){#studio .grid{grid-template-columns:minmax(0,1fr);gap:20px}#display.portrait{height:38vh}#studio .hd{padding-bottom:12px}#studio .meta{min-height:47px}#studio .under{margin-top:10px}#studio .under:has(#attach[hidden]){display:none}#studio .foot{display:block}#studio .foot .links{text-align:left}#studio .action{gap:0}#studio .control button{min-width:39px}#studio .meta samp,#time,.under samp{font-size:11px;letter-spacing:0}#studio #jumpFrame{font-size:16px;width:5.7ch}#openCut{margin-top:19px}.copy #save{height:44px}}
+@media(max-width:380px){#time{display:none}#studio .meta{gap:5px}.framebox{margin-left:0}#studio .links{font-size:13px}}
+@media(max-width:600px){#caption{flex-direction:column;gap:4px}#studio .meta samp{font-size:10px}#studio #status:empty{display:none}}
 </style>
 </head>
 <body>
@@ -270,18 +348,68 @@ header svg,footer svg{height:12px}
 <main>
 <section class="stage">
 <canvas id="art" aria-label="Loom. A rotating knot of brushed silver strands, threaded with orange. Drag to rotate."></canvas>
-<div class="copy"><h1>Director</h1><p>Plan a cut, brief your agent and review the film by frame.</p>
+<div class="copy"><h1>Director</h1><p>Plan a cut, brief an agent and mark the exact frame to change.</p>
+<button id="openCut">Review a film</button>
 <a id="save" download="job.json">Save a sample job <span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1V14 M2 8L8 14 14 8" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></span></a></div>
 </section>
 <div class="hud mono"><button id="play" aria-label="Play"></button><span>LOOM &nbsp;/&nbsp; 01</span><div class="rail"><input id="seek" type="range" step="1" min="0" max="239" value="0" aria-label="Frame"></div><output id="num" for="seek"></output><span class="rate">30 FPS</span></div>
 <nav aria-label="Director tools">
 <button><b><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M2 2H14V14" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></b><span>Plan a cut</span><small>Map musical beats to frames.</small></button>
 <button><b><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M2 2H14V14" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></b><span>Brief an agent</span><small>Give one worker a file to own.</small></button>
-<button><b><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M2 2H14V14" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></b><span>Review a shot</span><small>Send precise fixes to the editor.</small></button>
+<button><b><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M2 2H14V14" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></b><span>Review a cut</span><small>Mark frames and compare revisions.</small></button>
 </nav>
 </main>
-<footer><span class="mono">DIRECTOR &nbsp; / &nbsp; 3.3.1</span><button id="guide">Give to an agent <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M2 2H14V14" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></button></footer>
+<footer><span class="mono">DIRECTOR &nbsp; / &nbsp; 3.3.1 &nbsp;+&nbsp; SCREENING</span><button id="guide">Give to an agent <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M2 2H14V14" stroke="currentColor" stroke-width="1.7" fill="none"/></svg></button></footer>
 <dialog><div class="line"><h2></h2><button aria-label="Close" id="close">×</button></div><p></p><samp></samp><form hidden><div id="info"></div><div role="status" id="error"></div><div id="downloadRow"><button id="submit"></button><button id="pack" type="submit" hidden>Save HTML with job</button></div></form><details><summary>Use in chat</summary><pre></pre><button id="copy">Copy prompt</button></details></dialog>
+<dialog id="studio" aria-labelledby="studioTitle">
+ <div class="line hd"><div><samp class="over">DIRECTOR &nbsp;/&nbsp; SCREENING</samp><h2 id="studioTitle">Review a cut</h2></div><button id="leave" aria-label="Close review">×</button></div>
+ <div id="welcome">
+  <div id="drop"><svg width="64" height="50" viewBox="0 0 64 50" fill="none" aria-hidden="true"><rect x="1" y="1" width="62" height="48" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M1 9H63M1 41H63M23 25H41M32 16V34" stroke="currentColor" stroke-width="1.5"/></svg>
+  <h3>Drop a film here</h3><p>Step through the cut, mark a frame and send the still with your note.</p>
+  <button id="choose" class="white">Open MP4</button><small>H.264 &nbsp; / &nbsp; Up to 192 MB &nbsp; / &nbsp; Stays on this device</small></div>
+ </div>
+ <input type="file" id="pick" hidden accept="video/mp4,.mp4">
+ <div id="desk" hidden>
+  <div class="line meta"><samp id="facts"></samp><button class="links" id="replace">New review</button></div>
+  <div class="grid">
+   <div class="monitor">
+    <div id="display">
+     <video id="film" preload="auto" playsinline hidden></video>
+     <img alt="Original frame" id="still" hidden>
+     <img alt="Revised frame" id="revised" hidden>
+     <div id="marks" hidden><samp>ORIGINAL</samp><samp>REVISION</samp></div>
+    </div>
+    <div id="transport" hidden>
+     <div class="rail"><div id="ticks"></div><input id="bar" type="range" min="0" step="1" value="0" aria-label="Review frame"></div>
+     <div class="line control"><div class="action">
+      <button id="watch" aria-label="Play film"><svg width="20" height="18" viewBox="0 0 20 18" fill="currentColor"><path d="M4 1 L18 9 4 17Z"/></svg></button>
+      <button id="prev" aria-label="Previous frame"><svg width="15" height="16" viewBox="0 0 15 16" fill="currentColor"><path d="M0 1H2V15H0ZM15 1L4 8 15 15Z"/></svg></button>
+      <button id="next" aria-label="Next frame"><svg width="15" height="16" viewBox="0 0 15 16" fill="currentColor"><path d="M0 1L11 8 0 15ZM13 1H15V15H13Z"/></svg></button></div>
+      <div class="action"><samp id="time"></samp><label class="mono framebox">F<input id="jumpFrame" type="number" inputmode="numeric" min="0" step="1" aria-label="Jump to frame"></label></div>
+     </div>
+    </div>
+    <div id="caption"><samp id="captionFrame"></samp><span id="captionText"></span></div>
+    <div class="line under"><samp id="finger"></samp><button id="attach" class="links">Attach original</button></div>
+   </div>
+   <div class="side">
+    <div class="line"><h3>Frame notes</h3><samp id="count"></samp></div>
+    <div id="pins"></div>
+    <div id="editor">
+     <textarea id="draft" rows="3" maxlength="1024" placeholder="What should change here?" aria-label="Frame note"></textarea>
+     <div class="line"><samp id="budget"></samp><button id="pin" class="white">Pin note</button></div>
+    </div>
+    <div id="actions">
+     <button id="agentFile" class="white">Save agent HTML</button>
+     <button id="jsonFile" class="dark">Save notes.json</button>
+     <button id="compare" class="dark">Compare revision</button>
+     <small id="scope">The HTML includes pinned stills and notes. The movie stays here.</small>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="line foot"><div id="status" role="status"></div><button id="manual" class="links">Enter frame details manually</button></div>
+</dialog>
+<script id="director-stills" type="application/json">null</script>
 <script>
 const $=s=>document.querySelector(s)
 const encoder = new TextEncoder()
@@ -394,6 +522,7 @@ function snapshot(){
  root.querySelector('#save').removeAttribute('href')
  const slot=root.querySelector('#director-assignment')
  slot.textContent='null'
+ for(const k of ['director-review','director-stills'])root.querySelector('#'+k).textContent='null'
  return '<!doctype html>\n'+root.outerHTML
 }
 const blank=snapshot()
@@ -418,7 +547,7 @@ function runDirector(name,args){
  return entry[3](args)
 }
 const specs=catalog.map(([name,description,inputSchema])=>({name,description,inputSchema}))
-window.Director=Object.freeze({job:assignment,tools:JSON.parse(JSON.stringify(specs)),call:runDirector})
+window.Director=Object.freeze({job:assignment,tools:JSON.parse(JSON.stringify(specs)),call:runDirector,get screening(){return screenAPI}})
 if(typeof document.modelContext?.registerTool==='function'){
  for(const spec of specs){
    try{
@@ -560,9 +689,391 @@ seek.oninput=()=>{set(false);render(+seek.value)}
 c.onpointerdown=e=>{set(false);drag=[e.clientX,pos];c.setPointerCapture(e.pointerId)}
 c.onpointermove=e=>{if(drag)render(drag[1]+(e.clientX-drag[0])*F/c.clientWidth)}
 c.onlostpointercapture=()=>drag=null
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&!dialog.open&&e.target===document.body){e.preventDefault();set(!running)}})
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!dialog.open&&!$('#studio').open&&e.target===document.body){e.preventDefault();set(!running)}})
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 reduced.onchange=e=>{if(e.matches)set(false)}
 new ResizeObserver(resize).observe(c);resize();set(!reduced.matches)
 window.loomFrame=f=>{set(false);render(f)}
+// Read local AVC sample tables. Keep decode order separate from the visible frame index.
+const MB=1048576, valid=(ok,msg='Incomplete MP4 sample table.')=>{if(!ok)throw Error(msg)}
+const sha=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('')
+async function indexCut(file){
+ valid(file instanceof Blob && file.size>64 && file.size<=192*MB,'Choose an H.264 MP4 up to 192 MB. Larger films can use manual notes.')
+ valid(globalThis.crypto?.subtle,'Open the downloaded HTML directly or use HTTPS for film identification.')
+ const buf=await file.arrayBuffer(), d=new DataView(buf)
+ const u=p=>d.getUint32(p), int=p=>d.getInt32(p), big=p=>{const n=Number(d.getBigUint64(p));valid(Number.isSafeInteger(n));return n}
+ const type=p=>String.fromCharCode(...new Uint8Array(buf,p,4))
+ function boxes({a=0,b=buf.byteLength}={},skip=0){
+  const children=[]
+  for(let p=a+skip;p<b;){
+   valid(p+8<=b&&children.length<20000,'Unsupported MP4 layout.')
+   const n=u(p), width=n===1?16:8, len=n===1?big(p+8):n||b-p
+   valid(len>=width&&p+len<=b,'Invalid MP4. Export a flat H.264 MP4 with a single video track.')
+   children.push({name:type(p+4),a:p+width,b:p+len});p+=len
+  }
+  return children
+ }
+ const has=(xs,k)=>xs.find(x=>x.name===k)
+ const get=(xs,k,n=0)=>{const x=has(xs,k);valid(x&&x.b-x.a>=n,'Missing '+k+' in this cut. Use a standard H.264 MP4.');return x}
+ const top=boxes(), movie=boxes(get(top,'moov'))
+ valid(!has(top,'moof')&&!has(movie,'mvex'),'Fragmented MP4. Export a flat MP4 or use manual notes.')
+ const tracks=movie.filter(t=>t.name==='trak').map(t=>boxes(t)).filter(t=>type(get(boxes(get(t,'mdia')),'hdlr',12).a+8)==='vide')
+ valid(tracks.length===1,'Use a movie with exactly one video track.')
+ const track=tracks[0], meta=boxes(get(track,'mdia')), table=boxes(get(boxes(get(meta,'minf')),'stbl'))
+ const scale=h=>u(h.a+(d.getUint8(h.a)===1?20:12))
+ const hz=scale(get(meta,'mdhd',24)), mhz=scale(get(movie,'mvhd',24))
+ valid(hz>0&&mhz>0)
+ const tk=get(track,'tkhd',84).a, mat=tk+(d.getUint8(tk)===1?52:40)
+ valid(int(mat)===65536&&int(mat+4)===0&&int(mat+12)===0&&int(mat+16)===65536,'This cut has a rotation or transform. Bake the orientation into the picture first.')
+ const entry=boxes(get(table,'stsd',8),8), av=entry[0]
+ valid(entry.length===1&&av.name==='avc1'&&av.b-av.a>=78,'This viewer reads H.264 (AVC1) MP4. Other codecs can use manual notes.')
+ const cc=get(boxes(av,78),'avcC',7)
+ const codec='avc1.'+[1,2,3].map(i=>d.getUint8(cc.a+i).toString(16).padStart(2,'0')).join('')
+ const width=d.getUint16(av.a+24),height=d.getUint16(av.a+26)
+ valid(width&&height&&width*height<=4096*2304,'Use a frame size up to 4K.')
+ const config={codec,codedWidth:width,codedHeight:height,description:buf.slice(cc.a,cc.b)}
+ const sz=get(table,'stsz',12), count=u(sz.a+8), common=u(sz.a+4)
+ valid(count>0&&count<=250000&&(common||sz.b-sz.a>=12+count*4),'Use a finished movie with up to 250,000 frames.')
+ const samples=Array.from({length:count},(_,i)=>({i,key:false,len:common||u(sz.a+12+i*4)}))
+ function rows(name,stride,each){
+  const box=get(table,name,8), n=u(box.a+4)
+  valid(n>0&&n<=count&&box.a+8+n*stride<=box.b)
+  for(let i=0,p=box.a+8;i<n;i++,p+=stride)each(p,i,box.a)
+ }
+ let units=0,j=0
+ rows('stts',8,p=>{
+  const times=u(p),delta=u(p+4)
+  valid(times&&delta&&j+times<=count)
+  for(let i=0;i<times;i++){samples[j++].t=units;units+=delta}
+ })
+ valid(j===count&&Number.isSafeInteger(units))
+ if(has(table,'ctts')){
+  j=0
+  rows('ctts',8,(p,i,v)=>{
+   valid(d.getUint8(v)<2)
+   const times=u(p), dt=d.getUint8(v)===1?int(p+4):u(p+4)
+   valid(j+times<=count)
+   for(let k=0;k<times;k++)samples[j++].t+=dt
+  })
+  valid(j===count)
+ }
+ const visible=samples.slice().sort((a,b)=>a.t-b.t),origin=visible[0].t
+ if(has(track,'edts')){
+  const el=get(boxes(get(track,'edts')),'elst',20),v=d.getUint8(el.a),p=el.a+8
+  const span=v===1?big(p):u(p),start=v===1?big(p+8):int(p+4)
+  valid(v<=1&&u(el.a+4)===1&&start===origin&&u(p+(v?16:8))===65536&&Math.abs(span-units*mhz/hz)<=1.05,'A trim, offset or speed edit changes the frame count. Flatten the edit or use manual notes.')
+ }else valid(origin===0,'This cut has an initial delay. Flatten it before marking frames.')
+ const us=visible.map((s,i)=>{s.frame=i;return Math.round((s.t-origin)/hz*1e6)})
+ us.push(Math.round(units/hz*1e6))
+ valid(us.every((v,i)=>Number.isSafeInteger(v)&&(!i||v>us[i-1])),'Frame timestamps overlap. Use the desktop review.')
+ if(has(table,'stss'))rows('stss',4,p=>{const n=u(p);valid(n&&n<=count);samples[n-1].key=true})
+ else samples.forEach(s=>s.key=true)
+ valid(samples[0].key)
+ const spans=[]
+ rows('stsc',12,p=>{valid(u(p+8)===1&&u(p+4)>0);spans.push([u(p),u(p+4)])})
+ valid(spans[0][0]===1)
+ const wide=!!has(table,'co64'),media=top.filter(b=>b.name==='mdat')
+ let group=0
+ j=0
+ rows(wide?'co64':'stco',wide?8:4,(p,i)=>{
+  let at=wide?big(p):u(p)
+  if(group+1<spans.length&&spans[group+1][0]===i+1)group++
+  const n=spans[group][1],block=media.find(m=>m.a<=at&&m.b>at)
+  valid(block&&j+n<=count)
+  for(let k=0;k<n;k++){
+   const s=samples[j++];s.at=at;at+=s.len;valid(s.len&&at<=block.b)
+  }
+ })
+ valid(j===count)
+ const [source_sha256,clock]=await Promise.all([sha(buf),sha(encoder.encode(JSON.stringify(us)))])
+ const length=us[count]/1e6
+ const info={source_sha256,frames:count,width,height,clock,seconds:length,average_fps:count/length}
+ const nearest=t=>{let a=0,b=count;while(a+1<b){const m=(a+b)>>1;if(us[m]<=1e6*t+.01)a=m;else b=m}return a}
+ function frameAt(n){
+  valid(Number.isSafeInteger(n)&&n>=0&&n<count,'Frame out of range.')
+  return (us[n]+us[n+1])/2e6
+ }
+ async function still(n){
+  frameAt(n)
+  valid(globalThis.VideoDecoder,'For precise stills, use a browser with WebCodecs H.264 decoding. Manual notes are also available.')
+  const wanted=visible[n], end=wanted.i
+  let from=end
+  while(from>0&&!samples[from].key)from--
+  valid(end-from<1500,'Export the cut with more frequent keyframes.')
+  let jpeg=null,error=null
+  const decoder=new VideoDecoder({output(f){
+    try{
+     if(f.timestamp===us[n]){
+      const cn=document.createElement('canvas'),k=Math.min(1,1120/Math.max(f.displayWidth,f.displayHeight))
+      cn.width=Math.round(f.displayWidth*k);cn.height=Math.round(f.displayHeight*k)
+      cn.getContext('2d',{alpha:false}).drawImage(f,0,0,cn.width,cn.height)
+      jpeg=cn.toDataURL('image/jpeg',.9)
+     }
+    }catch(e){error=e}finally{f.close()}
+   },error(e){error=e}})
+  try{
+   decoder.configure(config)
+   for(let k=from;k<=end;k++){
+    const s=samples[k]
+    decoder.decode(new EncodedVideoChunk({type:s.key?'key':'delta',timestamp:us[s.frame],data:new Uint8Array(buf,s.at,s.len)}))
+   }
+   await decoder.flush()
+   valid(!error&&jpeg,'The decoder could not reach frame '+n+'. Try a standard H.264 export.')
+   return jpeg
+  }finally{if(decoder.state!=='closed')decoder.close()}
+ }
+ return {info,nearest,frameAt,still,at:n=>us[n]/1e6}
+}
+
+// All review activity stays in this tab. Only an explicit save serializes selected stills.
+function installScreen(){
+const all=id=>document.getElementById(id)
+const st=all('studio'), film=all('film'), pick=all('pick'), bar=all('bar'), idx=all('jumpFrame'), draft=all('draft')
+const show=(id,b=true)=>all(id).hidden=!b
+const say=t=>all('status').textContent=t
+const pad=n=>'F'+String(n).padStart(4,'0')
+const line=n=>n.toFixed(3)+' s'
+const badge=h=>h.slice(0,12)
+const inputPacket=(src,rows)=>({source_sha256:src.source_sha256,frames:src.frames,notes:rows})
+const packet=(src,rows)=>runDirector('director_frame_notes',inputPacket(src,rows))
+let live=null,source=null,revision=null,cutUrl='',pins=[],active=0,mode='new',busy=false,changed=false
+const getPin=()=>pins.find(p=>p.frame===active)
+const clean=ps=>ps.map(({frame,note})=>({frame,note}))
+const data=()=>pins.length?packet(source,clean(pins)):null
+const summary=()=>pins.length?{schema:'director.review/1',source,revision,selected:getPin()?.frame??pins[0].frame,correction:data(),times:pins.map(p=>({frame:p.frame,seconds:p.seconds}))}:null
+const photos=()=>pins.map(({frame,original,after})=>({frame,original,...(after?{after}:{})}))
+const snap=()=>!live||!!revision
+const playIcon=()=>{const off=film.paused;all('watch').setAttribute('aria-label',off?'Play film':'Pause film');all('watch').querySelector('path').setAttribute('d',off?'M4 1 L18 9 4 17Z':'M4 1H8V17H4ZM12 1H16V17H12Z')}
+function facts(){
+ all('facts').textContent=source.width+' × '+source.height+'  /  '+source.frames+' FRAMES  /  '+(+source.average_fps.toFixed(3))+' FPS AVG'
+ all('finger').textContent=revision?'A '+badge(source.source_sha256)+'  /  B '+badge(revision.source_sha256):'SHA-256   '+badge(source.source_sha256)
+ all('finger').title=source.source_sha256+(revision?'\n'+revision.source_sha256:'')
+ all('scope').textContent=(revision?'Includes both sets of stills. Notes refer to the original.':'Includes pinned stills and notes. The movie stays here.')+(assignment?' Also includes the attached job.':'')
+ all('studioTitle').textContent=revision?'Compare cuts':live?'Review a cut':'Frame notes'
+ all('compare').textContent=revision?'Back to original':'Compare revision'
+ all('display').classList.toggle('dual',!!revision)
+ all('display').classList.toggle('portrait',source.height>source.width)
+ show('marks',!!revision)
+ show('attach',!live&&!revision)
+ show('welcome',false);show('desk');show('transport',!snap())
+ show('editor',!snap()||!revision);show('actions',pins.length>0)
+ all('replace').textContent='New review'
+ bar.max=idx.max=source.frames-1
+}
+function budget(){
+ if(!source)return
+ const old=getPin(), note=draft.value.trim()
+ let size=data()?bytes(data().message):0, error=''
+ if(note)try{
+  const p=clean(pins.filter(p=>p!==old));p.push({frame:active,note})
+  size=bytes(packet(source,p).message)
+ }catch(e){error=pins.length===8&&!old?'8 notes max':'Shorten this note'}
+ all('budget').textContent=error||size+' / 1024 B'
+ all('pin').textContent=(old?'Update ':'Pin ')+pad(active)
+ all('pin').disabled=busy||!!error||!note||(!old&&!live)||note===old?.note||!!revision
+}
+function jump(n,seek=true){
+ if(!source)return
+ n=Math.max(0,Math.min(source.frames-1,Math.round(n)||0))
+ if(snap()&&!pins.find(p=>p.frame===n))return
+ if(seek)film.pause()
+ active=n;idx.value=bar.value=n
+ const p=getPin()
+ if(live&&seek&&film.readyState&&!revision)film.currentTime=live.frameAt(n)
+ const image=!!p&&film.paused
+ show('film',!image);show('still',image);show('revised',!!revision)
+ if(image){all('still').src=p.original;if(revision)all('revised').src=p.after}
+ const t=p?p.seconds:live?.at(n)||0
+ all('time').textContent=line(t)
+ all('captionFrame').textContent=pad(n)+'  /  '+line(t)
+ all('captionText').textContent=p?.note||''
+ draft.value=p?.note||''
+ for(const node of all('pins').children)node.classList.toggle('active',+node.dataset.frame===n)
+ budget()
+}
+function paint(n){
+ facts()
+ all('count').textContent=pins.length+' / 8'
+ const box=all('pins'),ticks=all('ticks')
+ box.replaceChildren();ticks.replaceChildren()
+ for(const p of pins){
+  const div=document.createElement('div'),btn=document.createElement('button'),img=document.createElement('img'),text=document.createElement('div'),num=document.createElement('samp'),note=document.createElement('span')
+  div.className='entry';div.dataset.frame=p.frame;btn.className='row';img.src=p.original;img.alt=''
+  btn.setAttribute('aria-label','Go to frame '+p.frame)
+  num.textContent=pad(p.frame)+'  /  '+line(p.seconds);note.textContent=p.note;text.append(num,note)
+  btn.append(img,text);div.append(btn);btn.onclick=()=>{if(!busy)jump(p.frame)}
+  if(!revision&&(live||pins.length>1)){
+   const del=document.createElement('button')
+   del.textContent='×';del.setAttribute('aria-label','Delete note at frame '+p.frame);del.className='del'
+   del.onclick=()=>{if(!busy){pins=pins.filter(q=>q!==p);changed=true;paint(live?active:pins[0].frame);say('Note removed.')}}
+   div.append(del)
+  }
+  box.append(div)
+  const tick=document.createElement('i');tick.style.left=(100*p.frame/Math.max(1,source.frames-1))+'%';ticks.append(tick)
+ }
+ jump(n)
+}
+function locked(b){
+ busy=b
+ for(const id of ['choose','replace','attach','compare','jsonFile','agentFile','prev','next','watch','jumpFrame','bar','draft','manual'])all(id).disabled=b
+ budget()
+}
+async function task(label,fn){
+ if(busy)return
+ film.pause();locked(true);say(label)
+ try{await fn()}catch(err){say(err.message||'Unable to open this file.')}finally{locked(false)}
+}
+function checkClock(a,b){
+ valid(a.width===b.width&&a.height===b.height,'Different dimensions. Use a revision in the same format.')
+ valid(a.frames===b.frames&&a.clock===b.clock,'The frame timing has changed. Start a new review for this edit.')
+ valid(a.source_sha256!==b.source_sha256,'This is the same movie. Choose a revised export.')
+}
+async function readFile(file,kind){
+ await task('Reading the picture track and calculating SHA-256…',async()=>{
+  const cut=await indexCut(file)
+  if(kind==='compare'){
+   checkClock(source,cut.info)
+   const pairs=[]
+   for(const p of pins){
+    say('Comparing '+pad(p.frame)+'  ·  '+(pairs.length+1)+' of '+pins.length)
+    pairs.push(await cut.still(p.frame))
+   }
+   revision=cut.info;pins.forEach((p,i)=>p.after=pairs[i])
+   paint(getPin()?active:pins[0].frame);changed=true
+   say('Compare the marked frames. Both cuts have the same timing.');return
+  }
+  if(kind==='attach'){
+   valid(cut.info.source_sha256===source.source_sha256&&cut.info.clock===source.clock&&cut.info.frames===source.frames,'This file does not match the reviewed cut. Choose the original or compare a revision.')
+  }
+  valid(globalThis.VideoDecoder&&typeof VideoDecoder.isConfigSupported==='function','Open in a browser with WebCodecs H.264 support, or enter the frame details manually.')
+  const link=URL.createObjectURL(file),test=document.createElement('video')
+  try{
+   await new Promise((ok,no)=>{
+    const timer=setTimeout(()=>no(Error('Movie preview timed out.')),30000)
+    test.muted=true;test.preload='auto';test.playsInline=true
+    test.onloadeddata=()=>{clearTimeout(timer);ok()}
+    test.onerror=()=>{clearTimeout(timer);no(Error('This browser cannot play this movie.'))}
+    test.src=link
+   })
+   await cut.still(0)
+  }catch(e){URL.revokeObjectURL(link);throw e}
+  finally{test.removeAttribute('src');test.load()}
+  if(cutUrl)URL.revokeObjectURL(cutUrl)
+  cutUrl=link;live=cut;source=cut.info;revision=null
+  if(kind!=='attach'){pins=[];changed=false}
+  const n=kind==='attach'?active:0
+  film.onloadedmetadata=()=>{if(live===cut)film.currentTime=cut.frameAt(n)}
+  film.src=link;paint(n);say('')
+ })
+}
+function choose(kind){
+ if(kind==='new'&&changed&&pins.length&&!confirm('Start a new review and clear the unsaved notes?'))return
+ mode=kind;pick.value='';pick.click()
+}
+pick.onchange=()=>{if(pick.files[0])readFile(pick.files[0],mode)}
+all('choose').onclick=all('replace').onclick=()=>choose('new')
+all('attach').onclick=()=>choose('attach')
+all('compare').onclick=()=>{
+ if(!revision){choose('compare');return}
+ revision=null;for(const p of pins)delete p.after;paint(active);say('')
+}
+st.ondragover=e=>{e.preventDefault();st.classList.add('drag')}
+st.ondragleave=()=>st.classList.remove('drag')
+st.ondrop=e=>{
+ e.preventDefault();st.classList.remove('drag')
+ if(!busy&&e.dataTransfer.files.length===1)readFile(e.dataTransfer.files[0],pins.length?'compare':'new')
+}
+all('pin').onclick=()=>task('Decoding the selected frame…',async()=>{
+ const old=getPin(),n=active,text=draft.value.trim()
+ const rows=clean(pins.filter(p=>p!==old));rows.push({frame:n,note:text})
+ const normalized=packet(source,rows).notes.find(p=>p.frame===n)
+ const original=old?.original||await live.still(n)
+ const next={...normalized,original,seconds:old?.seconds??live.at(n)}
+ pins=pins.filter(p=>p!==old).concat([next]).sort((a,b)=>a.frame-b.frame)
+ changed=true;paint(n);say('')
+})
+function encode(v){return JSON.stringify(v).replace(/[<>&]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}
+function build(){
+ valid(pins.length,'Pin a frame first.')
+ let html=blank
+ for(const [key,v] of [['assignment',assignment],['review',summary()],['stills',photos()]]){
+  const marker='<script id="director-'+key+'" type="application/json">null'
+  valid(html.includes(marker),'Missing handoff slot.')
+  html=html.replace(marker,()=>marker.slice(0,-4)+encode(v))
+ }
+ return html
+}
+all('agentFile').onclick=()=>{
+ if((draft.value.trim()||'')!==(getPin()?.note||'')&&!revision){say('Pin or clear your current edit before exporting.');return}
+ saveFile('Director-'+badge(source.source_sha256)+'.html',build(),'text/html;charset=utf-8')
+ changed=false;say('Saved the review. Attach the HTML to the agent with your request.')
+}
+all('jsonFile').onclick=()=>{
+ if(draft.value.trim()!==(getPin()?.note||'')&&!revision){say('Pin or clear your current edit before exporting.');return}
+ saveFile('notes.json',JSON.stringify(data(),null,2),'application/json');say('Saved notes for '+badge(source.source_sha256)+'.')
+}
+function playCut(){
+ if(snap()||busy)return
+ if(!film.paused){film.pause();jump(live.nearest(film.currentTime));return}
+ if(active>=source.frames-1)film.currentTime=0
+ show('film');show('still',false);film.play().catch(()=>say('Playback unavailable. Use the frame controls.'))
+}
+film.onplay=playIcon;film.onpause=playIcon
+film.ontimeupdate=()=>{if(live&&!film.paused)jump(live.nearest(film.currentTime),false)}
+film.onended=()=>{if(!snap())jump(source.frames-1)}
+all('watch').onclick=playCut
+bar.oninput=()=>jump(+bar.value)
+idx.onchange=()=>jump(+idx.value)
+idx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();idx.blur()}}
+all('prev').onclick=()=>jump(active-1);all('next').onclick=()=>jump(active+1)
+draft.oninput=budget;draft.onfocus=()=>{if(!film.paused)playCut()}
+draft.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();all('pin').click()}}
+st.addEventListener('keydown',e=>{
+ if(!source||busy||['TEXTAREA','INPUT'].includes(e.target.tagName))return
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault()
+  const sign=e.key==='ArrowLeft'?-1:1
+  if(!snap())jump(active+sign*(e.shiftKey?10:1))
+  else jump(pins[(pins.findIndex(p=>p.frame===active)+pins.length+sign)%pins.length].frame)
+ }
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();playCut()}
+})
+let resume=false
+function open(){
+ if(!st.open){resume=running;set(false);st.showModal();st.scrollTop=0}
+}
+all('leave').onclick=()=>st.close()
+st.onclose=()=>{film.pause();if(resume&&!dialog.open)set(true)}
+const manualButton=$('nav button:nth-child(3)'), oldClick=manualButton.onclick
+manualButton.onclick=open;all('openCut').onclick=open
+all('manual').onclick=()=>{st.close();oldClick();if(source){form.elements.hash.value=source.source_sha256;form.elements.frames.value=source.frames;form.elements.fix.value=pins.map(p=>p.frame+' '+p.note).join('\n')}}
+const review=JSON.parse(all('director-review').textContent)
+if(review){
+ try{
+  const shots=JSON.parse(all('director-stills').textContent),s=review.source,r=review.revision
+  valid(review.schema==='director.review/1'&&Array.isArray(shots)&&Array.isArray(review.times),'Invalid review.')
+  const good=t=>t&&/^[a-f0-9]{64}$/.test(t.clock)&&/^[a-f0-9]{64}$/.test(t.source_sha256)&&Number.isInteger(t.width)&&Number.isInteger(t.height)&&Number.isFinite(t.average_fps)&&t.average_fps>0
+  valid(good(s)&&(!r||good(r)),'Missing film details.')
+  if(r)checkClock(s,r)
+  const raw=review.correction
+  valid(raw.format==='director.frames/1'&&raw.source_sha256===s.source_sha256&&raw.frames===s.frames)
+  const fixed=packet(s,raw.notes),isPhoto=u=>typeof u==='string'&&u.length<=3e6&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(u)
+  const ps=fixed.notes.map(p=>{
+   const t=review.times.find(t=>t.frame===p.frame),ph=shots.find(x=>x.frame===p.frame)
+   valid(t&&Number.isFinite(t.seconds)&&ph&&isPhoto(ph.original)&&(!r||isPhoto(ph.after)),'Missing review still.')
+   return {...p,seconds:t.seconds,original:ph.original,after:r?ph.after:undefined}
+  })
+  source=s;revision=r;pins=ps;paint(ps.some(p=>p.frame===review.selected)?review.selected:pins[0].frame)
+  all('openCut').textContent='Open review'
+ }catch(e){say('Cannot read this attachment. '+e.message)}
+ open()
+}
+return Object.freeze({
+ inspect:async file=>Object.freeze((await indexCut(file)).info),
+ read:()=>structuredClone(summary()),
+ stills:()=>structuredClone(photos()),
+ exportHTML:build
+})
+}
+const screenAPI=installScreen()
 </script></body></html>

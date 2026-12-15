@@ -1,0 +1,20 @@
+{
+  "format": "director.frames/1",
+  "source_sha256": "4d6b4b91759c12e0abd10b51a3f06eb2c87f0ae8ef44a8e215ae29b4245dbb99",
+  "frames": 720,
+  "notes": [
+    {
+      "frame": 120,
+      "note": "Keep the first return to black and all the preceding footage unchanged."
+    },
+    {
+      "frame": 621,
+      "note": "Finish revealing “unison” by this frame, as the red dot lands. Keep the chord at 20 seconds."
+    },
+    {
+      "frame": 719,
+      "note": "Enlarge the publisher credit for phone viewing and give it more space below the title."
+    }
+  ],
+  "message": "Motion review 4d6b4b91759c (zero-based frames). Revise only these points.\nF0120  Keep the first return to black and all the preceding footage unchanged.\nF0621  Finish revealing “unison” by this frame, as the red dot lands. Keep the chord at 20 seconds.\nF0719  Enlarge the publisher credit for phone viewing and give it more space below the title."
+}

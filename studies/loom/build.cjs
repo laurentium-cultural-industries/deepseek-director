@@ -5,6 +5,11 @@ const {createHash} = require('node:crypto')
 const assert = require('node:assert/strict')
 const source = fs.readFileSync(path.join(__dirname,'Loom.html'),'utf8')
 assert.match(source, /<script id="director-assignment" type="application\/json">null<\/script>/)
+for (const id of ['director-assignment', 'director-review', 'director-stills']) {
+  const slots = [...source.matchAll(new RegExp('<script id="'+id+'" type="application/json">([\\s\\S]*?)</script>', 'g'))]
+  assert.equal(slots.length, 1, 'Expected one '+id+' slot')
+  assert.equal(slots[0][1].trim(), 'null', 'Remove saved data from '+id+' before publishing')
+}
 assert.match(source, /window\.Director=/)
 assert(!/https?:\/\/github\.com\/laurentium-cultural-industries|<script[^>]* src=|<iframe |DIRECTOR_STATE|D:\\LCI-Render/i.test(source))
 const dir = path.join(__dirname,'dist')

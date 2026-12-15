@@ -4,6 +4,12 @@ Move one idea from an interactive site into a frame-accurate film. Pick a design
 
 **[Download the private release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest)** · [Eve editor](EVE.md) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skills](PACKS.md) · [Rendering](ENGINES.md) · [Learning](LEARNING.md)
 
+## Review a film
+
+[Open Director](https://laurentium-director.vercel.app) · [Download Director.html](https://laurentium-director.vercel.app/Director.html) · [Compare the two Unison cuts](studies/unison/Unison-Review.html) · [Source and run notes](studies/unison)
+
+Choose **Review a film**, open an H.264 MP4 and pin up to eight notes. **Compare revision** checks the clock and dimensions before pairing the stills. **Save agent HTML** packages the selected frames and instructions for another agent. Open that file locally to see both cuts. The movie stays on your machine.
+
 ## Director 3.3 · Loom
 
 [Open Director](https://laurentium-director.vercel.app) · [Download the HTML](https://laurentium-director.vercel.app/Director.html) · [Give it to an agent](https://laurentium-director.vercel.app/agent.md) · [Connect your agent](AGENT-TOOLS.md) · [Inspect the run](studies/loom)

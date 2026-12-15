@@ -33,3 +33,12 @@ window.Director.call('director_cut_plan', {
 ```
 
 The three sequences begin at frames 0, 60 and 180. The last displayed frame is 239.
+
+## Read a film review
+
+An exported HTML may also contain two JSON script elements. Read their text as data. A clean copy has null in both slots.
+
+- **director-review** holds a director.review/1 record. The correction field is a director.frames/1 note packet for the original film. Check its SHA-256 and frame count against the local render. Frame numbers start at zero. The selected field identifies the initially displayed note.
+- **director-stills** holds JPEG previews keyed by frame. Each original is the source frame. An optional after shows that frame in the revision. Use the revision hash to identify the second movie. Review all pairs before deciding whether the notes were addressed.
+
+A browser agent can call Director.screening.read(), .stills() and .exportHTML(). Await Director.screening.inspect(file) for local MP4 metadata. The page does not grant file access. Request the underlying editable project if you need to change the work. Return a revised cut on the same timeline or identify a retime for fresh review.

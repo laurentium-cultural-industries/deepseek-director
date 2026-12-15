@@ -34,6 +34,11 @@ class RelevanceTests(unittest.TestCase):
     def find(self, query, limit=2):
         return select(query, "motion", base=self.base, limit=limit)
 
+    def test_long_rule_requires_two_distinct_terms(self):
+        self.add("Snap timing cues onto distinct frame slots before counting unique positions")
+        self.assertFalse(self.find("frame frame"))
+        self.assertEqual(len(self.find("frame slots")), 1)
+
     def test_exact_shape_and_isolation(self):
         folder = self.add("Align the baseline", "When the baseline is intentionally staggered")
         self.assertEqual(self.find("fix baseline"), [

@@ -1,0 +1,1 @@
+{"server": "Director", "protocol": "2025-11-25", "tools": ["director_open", "director_start", "director_submit"], "independent_deliveries": 2, "blocked": ["path", "cross-job revision", "invalid JSON", "duplicate"], "worker_acceptance": false}

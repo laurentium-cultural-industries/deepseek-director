@@ -1,0 +1,187 @@
+{
+  "origin": "https://github.com/laurentium-cultural-industries/deepseek-director/commit/2ac7a80d0cd4c4b79600dbfdd8a1fc113685f7f4",
+  "model_use": "Codex as worker and supervisor in this run. No other model provider called.",
+  "jobs": [
+    {
+      "job": "picker",
+      "goal": "Adapt the Folio filmstrip picker for time cues. Select evenly spaced distinct frames, preserve pins, earlier ties and endpoints when there are enough slots. Handle arbitrary source order, duplicates after snapping and exhausted candidates. Preserve the existing results.",
+      "automatic_memory": {
+        "mode": "auto",
+        "max_bytes": 1024,
+        "bytes": 0,
+        "lessons": []
+      },
+      "worker": "codex",
+      "delivered_file": "filmstrip.js",
+      "sha256": "6b40c1b2e5a745f6e9973fa605163c33cc7a8073b88825ac26e351f7ab05d1ab",
+      "cycles": 2,
+      "events": [
+        "start",
+        "deliver",
+        "resume",
+        "deliver"
+      ],
+      "gate_receipts": {
+        "edge": "300d4ab5e44dae398911e772f6279eb8af7a31f3585c356504f349684b3573e3",
+        "prior": "240bb51cdc485af543659b02774e2d3e4f33d9be7e8470dc92fe2f68ed6429ca"
+      },
+      "decisions": [
+        {
+          "decision": "revise",
+          "cycle": 1,
+          "observation": "Nine entries quantized to three frame numbers stall the shipped picker. The bounded VM test timed out. Preserve the standard Folio cases and handle empty and one-slot strips."
+        },
+        {
+          "decision": "accept",
+          "cycle": 2,
+          "observation": "Read the replacement heap selector. The timeout case now exits, all 303 prior cases and 3006 oracle comparisons passed. The 120,000-entry strip returned exactly 2,400 distinct frames."
+        }
+      ]
+    },
+    {
+      "job": "resonance",
+      "goal": "Compose an original 24 second kinetic pendulum score for Unison. Synchronize time cues and a stereo sample clock at 48000 Hz with a 30 fps film. Select accent frames from physical swing crossings without hanging or double striking. Preserve chord voicings. Export score.wav and cues.json in ../out.",
+      "automatic_memory": {
+        "mode": "auto",
+        "max_bytes": 1024,
+        "bytes": 0,
+        "lessons": []
+      },
+      "worker": "codex",
+      "delivered_file": "studies/unison/audio/score.py",
+      "sha256": "cbfcff48e35c6905ecf83739d931e3074f0971afd62b0fe3be818e9469f681d9",
+      "cycles": 1,
+      "events": [
+        "start",
+        "deliver"
+      ],
+      "gate_receipts": {
+        "score": "13e2c250fe28a4e3bfd508c397ec72f3a5db351b2df804a241e3fb2ea17ecef1"
+      },
+      "decisions": [
+        {
+          "decision": "accept",
+          "cycle": 1,
+          "observation": "Heard the full 24 seconds. Bells settle over a soft bass pulse, then five voices resolve at 20 seconds. Checked frame 600 and the event map, stereo length and the empty, exhausted and simultaneous selection cases."
+        }
+      ]
+    },
+    {
+      "job": "plates",
+      "goal": "Make a concise film contact sheet. Select distinct frame positions from the time cues, include complete simultaneous voices, and show the final signature.",
+      "automatic_memory": {
+        "mode": "auto",
+        "max_bytes": 1024,
+        "bytes": 380,
+        "lessons": [
+          {
+            "id": "lesson-394bdbf201a37bb9c676",
+            "rule": "When sampling time cues, snap to the frame clock before counting distinct slots. Cap selection at the number of unique positions and stop on exhaustion.",
+            "counterexample": "For simultaneous events such as a chord, group by frame and keep every voice inside that slot."
+          }
+        ]
+      },
+      "worker": "codex",
+      "delivered_file": "studies/unison/boards/plates.py",
+      "sha256": "29d73bacef964c69a91af7eb8b446b0fa95e4b4447718787e927ceb40aee2d1f",
+      "cycles": 2,
+      "events": [
+        "start",
+        "deliver",
+        "resume",
+        "deliver"
+      ],
+      "gate_receipts": {
+        "sheet": "e3076fc0cf5368e78372ce2d288c779785ea39e0b8aeae0fdfbafaaf62e464e3"
+      },
+      "decisions": [
+        {
+          "decision": "revise",
+          "cycle": 1,
+          "observation": "Frame 15 is labelled 00.15, which reads as 0.15 seconds. Show elapsed seconds with a unit and identify the objects aligning, distinct from notes heard."
+        },
+        {
+          "decision": "accept",
+          "cycle": 2,
+          "observation": "The decoded 12-frame sheet shows frame 15 at 0.50 s, the convergence at 20.00 s and the closing signature. The repeated source cue IDs stay grouped in the frame selection data."
+        }
+      ]
+    },
+    {
+      "job": "unison",
+      "goal": "Make UNISON for Laurentium Cultural Industries, a bespoke physical CG identity film with 29 polished pendulums and a single red voice. Engineer an elegant closing match cut from the hero ball to the dot of an i. Start with a macro hook. Use true 3D geometry, reflections, occlusion, strong negative space, composed shifts in scale and lighting. No stock. Sync the pendulums to 0.5 + i/40 cycles per second with all 29 crossing at t=20. Provide fresh framing for landscape and portrait. Clock 24 seconds at 30 fps. Mastering, score and Geist lettering are handled separately.",
+      "automatic_memory": {
+        "mode": "auto",
+        "max_bytes": 1024,
+        "bytes": 0,
+        "lessons": []
+      },
+      "worker": "codex",
+      "delivered_file": "studies/unison/film/kinetic.cpp",
+      "sha256": "c86caaf567d65df09fb1402cf0bcaac6311cd6800558e80814b06c468d24cd5f",
+      "cycles": 1,
+      "events": [
+        "start",
+        "deliver"
+      ],
+      "gate_receipts": {
+        "master": "bb0c343b83db5587c72f8500609c52c5a98b7eeaaf4c5809c58a51adf2c88288"
+      },
+      "decisions": [
+        {
+          "decision": "accept",
+          "cycle": 1,
+          "observation": "Inspected decoded overview frames from the two separate camera edits and the final convergence frames. The vermilion lead resolves to the dot on the i. The signature is readable at phone size. Listened to the complete score and compared the audio streams. Both cuts decoded all 720 frames."
+        }
+      ]
+    }
+  ],
+  "mcp": {
+    "server": "Director",
+    "protocol": "2025-11-25",
+    "tools": [
+      "director_open",
+      "director_start",
+      "director_submit"
+    ],
+    "independent_deliveries": 2,
+    "blocked": [
+      "path",
+      "cross-job revision",
+      "invalid JSON",
+      "duplicate"
+    ],
+    "worker_acceptance": false
+  },
+  "python": {
+    "run": 124,
+    "passed": 122,
+    "failed": 0,
+    "skipped": [
+      "optional Foundry collection",
+      "optional staged skill packs"
+    ]
+  },
+  "selector": {
+    "prior": 303,
+    "new_oracle_comparisons": 3006,
+    "stress": {
+      "entries": 120000,
+      "slots": 2400
+    }
+  },
+  "learning": {
+    "lane": "code",
+    "relevant": 6,
+    "unrelated": 21,
+    "before_false_matches": 12,
+    "after_false_matches": 0,
+    "before_hits": 6,
+    "after_hits": 6,
+    "earlier_repair": "picker",
+    "explicit_trial": "resonance",
+    "recalled_by": "plates",
+    "automatic_utf8_bytes": 380
+  },
+  "study_test": "Play, pause, seek and 13 frame budgets at 390 and 1440 CSS pixels in Chromium."
+}

@@ -1,0 +1,164 @@
+[
+  {
+    "lane": "code",
+    "query": "synchronize time cues",
+    "expected": true,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "select unique frame positions",
+    "expected": true,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "select score accents at time cues",
+    "expected": true,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "deduplicate slots after snapping frame cues",
+    "expected": true,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "sampling distinct positions on the frame clock",
+    "expected": true,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "snap performance cues onto our clock",
+    "expected": true,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "fix invoice time zones",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "count distinct customer IDs",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "user selection menu",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "validate ISBN checksum",
+    "expected": false,
+    "got": false
+  },
+  {
+    "lane": "code",
+    "query": "server clock sync",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "handle currency conversion",
+    "expected": false,
+    "got": false
+  },
+  {
+    "lane": "code",
+    "query": "sort file list",
+    "expected": false,
+    "got": false
+  },
+  {
+    "lane": "code",
+    "query": "change account name",
+    "expected": false,
+    "got": false
+  },
+  {
+    "lane": "code",
+    "query": "move app to another provider",
+    "expected": false,
+    "got": false
+  },
+  {
+    "lane": "code",
+    "query": "reorder product slots",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "timezone bug",
+    "expected": false,
+    "got": false
+  },
+  {
+    "lane": "code",
+    "query": "snap panel to sidebar",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "plan number of reviewers",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "add stop button",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "queues on exhaustion",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "counting inventory",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "podcast sampling rate",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "code",
+    "query": "different time zone selector",
+    "expected": false,
+    "got": true
+  },
+  {
+    "lane": "motion",
+    "query": "synchronize time cues",
+    "expected": false,
+    "got": false
+  },
+  {
+    "lane": "motion",
+    "query": "snap to the frame clock",
+    "expected": false,
+    "got": false
+  },
+  {
+    "lane": "motion",
+    "query": "maintain unique frame positions",
+    "expected": false,
+    "got": false
+  }
+]

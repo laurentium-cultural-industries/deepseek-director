@@ -1,0 +1,9 @@
+{
+  "integrated_LUFS": -14.68,
+  "true_peak_dBTP": -1.58,
+  "audio_sha256": "8865d9590c9adb507cfc94542fce365c5b5d89ce33e0a22248f8f6e7c73adcc5",
+  "applies_to": [
+    "Unison.mp4",
+    "Unison-Phone.mp4"
+  ]
+}

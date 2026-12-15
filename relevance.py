@@ -44,7 +44,8 @@ def select(query, lane, *, base, limit=2):
         # A term found only in a previous task or review is weak evidence for a new brief.
         subject = _terms(rule) - _POLARITY
         hits = subject & terms
-        if hits:
+        # Long rules often share a stray word with an unrelated task.
+        if len(hits) >= (2 if len(subject) >= 8 else 1):
             negative = not _NEGATIVE.isdisjoint(re.findall(r"[^\W_]+", rule.casefold()))
             polarity.setdefault(frozenset(subject), set()).add(negative)
             ranked.append((len(hits), subject, dict(id=key, rule=rule, counterexample=exception)))

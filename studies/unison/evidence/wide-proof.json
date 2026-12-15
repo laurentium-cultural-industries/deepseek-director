@@ -1,0 +1,129 @@
+{
+  "inspected_at": "2026-12-15T16:31:05.456541+00:00",
+  "preset": "free",
+  "cut": null,
+  "source_sha256": "4d6b4b91759c12e0abd10b51a3f06eb2c87f0ae8ef44a8e215ae29b4245dbb99",
+  "failures": [],
+  "human_review_required": true,
+  "comparison_requested": false,
+  "probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "index": 0,
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1920,
+        "height": 1080,
+        "pix_fmt": "yuv420p",
+        "avg_frame_rate": "30/1",
+        "start_time": "0.000000",
+        "duration": "24.000000",
+        "nb_frames": "720"
+      },
+      {
+        "index": 1,
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "start_time": "0.000000",
+        "duration": "24.000000",
+        "nb_frames": "1126"
+      }
+    ],
+    "format": {
+      "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+      "duration": "24.000000"
+    }
+  },
+  "decoded_frames": 720,
+  "continuity": {
+    "allowed_holds_inclusive": [
+      [
+        637,
+        719
+      ]
+    ],
+    "max_hold_frames": 4,
+    "require_loop": false,
+    "exact_holds": {
+      "count": 0,
+      "longest_inclusive": [],
+      "exceeding_limit": 0
+    },
+    "near_static": {
+      "count": 1,
+      "longest_inclusive": [
+        [
+          625,
+          637
+        ]
+      ],
+      "limit_mae": 0.25,
+      "min_frames": 6
+    },
+    "seam": {
+      "from_frame": 719,
+      "to_frame": 0,
+      "rgb_mae": 163.954138,
+      "edge_median": 1.004051,
+      "limit_mae": 4.016204,
+      "outlier": true
+    }
+  },
+  "sheets": {
+    "overview.png": [
+      0,
+      48,
+      96,
+      144,
+      192,
+      240,
+      288,
+      336,
+      383,
+      431,
+      479,
+      527,
+      575,
+      623,
+      671,
+      719
+    ],
+    "scene-01.png": [
+      0,
+      1,
+      48,
+      96,
+      144,
+      192,
+      240,
+      288,
+      336,
+      383,
+      431,
+      479,
+      527,
+      575,
+      623,
+      671,
+      719
+    ],
+    "seam.png": [
+      718,
+      719,
+      0,
+      1
+    ],
+    "continuity.png": [
+      624,
+      625,
+      637,
+      638
+    ]
+  },
+  "ok": true,
+  "elapsed_s": 455.845
+}
