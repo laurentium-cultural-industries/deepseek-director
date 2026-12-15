@@ -4,6 +4,10 @@
 
 Start with the thing you want to see. A good first brief for this studio is *Carry the same moving trace from the last frame of the film into the first touch on the site. Keep the selected record alive through a style swap. Show me the join at phone width.*
 
+## Choose the size of the job
+
+For a motion equation, shader or individual component, use [Focus](FOCUS.md). For a multi-file design use the standard team. [Watch](WATCH.md) monitors either a single native job or a group. In **Prepare DeepSeek**, choose **Approved lessons** or **No automatic memory**. Read the memory receipt before starting.
+
 ## Open the workbench
 
 On the render desktop, double-click `Open-Director.cmd` for the full Eve editor. Choose **Designs**, apply a system and press **Motion preview**. The release contains **Director-Eve.html** for portable editing. Download it and open the file in a browser if the attachment viewer disables scripts. Read [the Eve guide](EVE.md) for projects, Mix, SDK sessions, team handoff and recovery.
@@ -193,7 +197,7 @@ The first seven commands use local sources. The last explicitly queries skills.s
 
 Run `director.py next JOB` and rerun each registered gate against the current revision. Open the real movie or deployment and the diff. Check audio, mobile, keyboard and reduced motion where applicable. Record `revise` with one precise observation, then `resume` the same team. Record `accept` only with the latest hashes and what you personally opened. A request for Gmail, Drive, X, voice, hosted media or another connector gets one stable request ID and one receipt. Batch independent items and reconcile a previous result before repeating a side effect.
 
-**Self-improvement** takes two real jobs. Record a rejection and an accepted repair. Draft one rule with one exception using `director.py lesson`. Stage it with `learn.py stage`. Put its trial file into a different same-lane job's `--context` before launch. A first-review acceptance, unchanged evidence and a checked exception are required for `learn.py approve`. New briefs can recall up to three matching rules. `learn.py rollback` removes a bad rule from future retrieval and keeps the audit history.
+**Self-improvement** takes two real jobs. Record a rejection and an accepted repair. Draft one rule with one exception using `director.py lesson`. Stage it with `learn.py stage`. Put its trial file into a different same-lane job's `--context` before launch. A first-review acceptance, unchanged evidence and a checked exception are required for `learn.py approve`. A new brief can include up to two relevant approved rules with exceptions in a single 1,024-byte supplement. `learn.py rollback` removes a bad rule from future retrieval and keeps the audit history.
 
 For example, try “Keep the HUD motionless for the final reading interval” on a separate explainer. Its exception might be an intentional live timecode. Check both. Track first-review rejection, gate passes, time to the first usable slice, wall time, cache share and cost from actual logs. Keep a changed global skill or profile in its own Git-reviewed maintenance job. See [learning commands](LEARNING.md).
 

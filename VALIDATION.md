@@ -1,3 +1,11 @@
+# Director 3.1 · 15 December 2026
+
+The [Iris run](studies/iris) finished in one live DeepSeek session with an accepted geometry file, three passed supervisor checks and no tool errors. The supervisor rendered and inspected the separate desktop and phone views. The Windows release export decoded to 240 frames.
+
+The Windows test suite passed all 91 cases. The second host passed 89 with two local inventory checks skipped. The focused and team patches both passed the pinned dsh configuration dump. The live Iris commission preceded the lower effort and compaction changes. No long-session test crossed a new compaction threshold.
+
+An isolated Eve test used a synthetic approved rule and exception. It added 222 bytes. Opt-out added zero. Reopening a prepared job preserved its brief after rollback. A new revision picked up the rollback. Both offline and desktop Edge checks completed with eight-file editor exports. Edge logged a focus permissions warning in the embedded preview. No fixture was admitted into production memory.
+
 # Standalone Director · 15 December 2026
 
 The private repository preserves the original four Director changes. The extracted 94-file tree matched the source folder at Motion Foundry commit `fa52995`. The workstation source checkout passed a full Git integrity check.

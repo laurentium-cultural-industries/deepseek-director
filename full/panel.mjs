@@ -42,16 +42,26 @@ function showPlayer(){
 async function prepareJob(){
  await save()
  const lane=node('select')
+ const memory=node('select')
+ memory.setAttribute('aria-label','Automatic memory')
+ memory.add(new Option('Approved lessons','auto'))
+ memory.add(new Option('No automatic memory','off'))
  lane.setAttribute('aria-label','Job type')
  for(const [v,t] of [['motion','Motion'],['web','Web design'],['code','Code']])lane.add(new Option(t,v))
  const url=node('input'); url.type='url';url.placeholder='https://…';url.hidden=true
  lane.onchange=()=>{url.hidden=lane.value!=='web'}
  const state=await request('status',ref())
- modal('Prepare a DeepSeek team',text(state.workspace||'Set DIRECTOR_WORKSPACE to your Git working directory and restart.'),row(lane,url),
+ modal('Prepare a DeepSeek team',text(state.workspace||'Set DIRECTOR_WORKSPACE to your Git working directory and restart.'),row(lane,memory),url,
   text('Create a reviewable brief, source scaffold and Mix archive. Start the job separately after checking its scope.'),
   button('Prepare job',async()=>{
-   const result=await request('prepare',{...ref(),lane:lane.value,url:lane.value==='web'?url.value:null,skill:$('#director-skill').value})
-   modal('Job prepared',text(result.brief),code(result.start))
+   const result=await request('prepare',{...ref(),lane:lane.value,url:lane.value==='web'?url.value:null,skill:$('#director-skill').value,memory:memory.value})
+   const {mode,bytes,lessons}=result.memory
+   const title=mode==='legacy'?'Prepared before memory tracking':[
+    mode==='off'?'Automatic memory off':'Approved lessons',
+    lessons.length+' lesson'+(lessons.length===1?'':'s'),bytes+' / 1024 bytes'
+   ].join(' · ')
+   const details=lessons.flatMap(({rule,counterexample})=>[text('Rule — '+rule),text('Exception — '+counterexample)])
+   modal('Job prepared',text(result.brief),text(title),...details,code(result.start))
   },'primary'))
 }
 async function session(){

@@ -15,6 +15,10 @@ Open **Open-Director.cmd** in `D:\LCI-Render\DeepSeek-Director`. Leave the termi
 
 The original Harness supports English, Russian, French, Chinese and German. Director's added controls use English.
 
+## Memory in the desktop editor
+
+**Prepare DeepSeek** offers **Approved lessons** and **No automatic memory**. The preparation receipt shows the byte count and each rule with its exception. The chosen mode belongs to that job. Reopening the same revision keeps its original snapshot. A new revision sees the latest approvals and rollbacks. The offline HTML editor has no access to the workstation vault. A separate Eve chat has its own session history.
+
 ## Choose the next action
 
 | Action | What it does |

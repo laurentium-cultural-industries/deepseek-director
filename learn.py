@@ -136,19 +136,20 @@ def rollback(key, reviewer, note):
     return _record(folder, changes, "rollback", reviewer, note, previous=digest(changes[-1]))
 
 
-def recall(query: str, lane: str, limit: int = 3) -> list[dict]:
+def recall(query: str, lane: str, limit: int = 3, *, base=None) -> list[dict]:
     """Only approved, relevant same-lane rules. No raw feedback, logs or user content."""
     query_terms = _tokenize(query[:4000])
     matches = []
     if not query_terms or limit <= 0:
         return []
-    for folder in (_base() / ".learning").glob("lesson-*"):
+    for folder in ((Path(base) if base is not None else _base()) / ".learning").glob("lesson-*"):
         try:
             changes = _history(folder)
             if not changes:
                 continue
             last = read(changes[-1])
-            if (last["decision"] != "approve" or digest(folder / "manifest.json") != last["manifest"]
+            if (last.get("decision") != "approve" or last.get("exception_checked") is not True
+                    or digest(folder / "manifest.json") != last["manifest"]
                     or digest(folder / "SKILL.md") != last["skill"]):
                 continue
             data = read(folder / "manifest.json")

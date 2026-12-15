@@ -4,7 +4,7 @@ from pathlib import Path, PurePosixPath
 from direction import HERE, LANES
 from hermes_rank import CatalogEntry, _corpus_stats, _tokenize, search_catalog
 from receipts import read, need
-import learn, packs, community
+import packs, community
 
 CREATIVE=HERE/".creative"
 STAGED=CREATIVE/"registry/review"
@@ -169,7 +169,7 @@ def resolve(lane,task,workflow="auto"):
     if workflow=="reverse": docs.append("reverse-any-video/references/start.md")
     roles=["lead","interface","interactions","visual-review"] if ui else (
         ["lead","implementation","tests","review"] if not film else ["lead","scene","timing","visual-review"])
-    return dict(workflow=workflow,roles=roles,documents=docs,skills=keys,lessons=learn.recall(task,lane),
+    return dict(workflow=workflow,roles=roles,documents=docs,skills=keys,lessons=[],
                 eve_default="marketing-team" if ui else "software-factory" if film else "coding-agent")
 
 def instructions(c):
@@ -178,8 +178,7 @@ def instructions(c):
           "Use the actual OpenDesign system and OpenMotion scenes when present. Eve Harness owns project revisions. Eve Mix owns component matching and scaffold output. Never swap their eve_run inputs."]
     if c["documents"]: rows.append("Read on demand — "+", ".join(c["documents"]))
     if c["workflow"]=="reverse": rows.append("Analyse only approved media locally. Extract motion timing, materials, typography and geometry before building. Check the new render against the reference at matching times. No unrequested uploads or attribution claims.")
-    for lesson in c["lessons"]:
-        rows.append(f"Reviewed rule {lesson['id']} — {lesson['rule']} / Exception — {lesson['counterexample']}")
+    # Automatic lessons are added exactly once by brief_memory.freeze.
     return "\n".join(rows)+"\n"
 
 if __name__=="__main__":

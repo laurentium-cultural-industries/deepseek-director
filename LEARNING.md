@@ -2,6 +2,14 @@
 
 Director records what failed, what fixed it and where a rule should stop. The reviewer decides which lessons to try. Recall reads only approved lessons for the requested lane. The files live under `DIRECTOR_STATE/.learning/<id>/`. With no override this is `.state/.learning/<id>/` beside the scripts. This module never edits the live dsh profile, AGENTS.md or a running session.
 
+## What the next job sees
+
+Once at preparation, Director selects at most two approved rule-and-exception pairs for the same lane, with a 1,024-byte limit on the whole supplement including identifiers. A whole pair either fits or stays on disk. The matcher removes generic terms, ranks direct rule matches and suppresses close duplicates and simple opposite instructions. It can miss synonyms. No match means no automatic context. The same policy applies to new CLI and editor-prepared jobs. Raw reviews, traces and historical conversations stay out of the supplement.
+
+Run `python -B director.py memory JOB` to see the exact frozen pairs, byte count and total brief size. To opt out, use `--no-memory` at init. A rollback affects new jobs. Reopening an existing job preserves the original brief. Use a new revision when a prepared draft needs fresh retrieval. Keep unrelated or private projects in separate DIRECTOR_STATE directories.
+
+This is local retrieval. The model weights stay unchanged. Director does not automatically write guessed lessons from a conversation. A supervisor supplies a short rule and exception from a reviewed repair. The trial below supplies the evidence for promotion.
+
 ## Run one experiment
 
 Work in the same Director state throughout. Replace uppercase arguments with actual values. Use two ordinary jobs. The commands below assume Git and a code lane.
@@ -33,7 +41,7 @@ Approval and rollback append separate numbered records. Rollback immediately exc
 
 ## Integration and limits
 
-Call `learn.recall(query, lane, limit=3)` once when preparing a new brief. Returned rows expose `id`, `lane`, `rule`, `counterexample`, `source`, `holdout` and `skill`. Maximum five. Include both rule and exception. Current task constraints take precedence. Preserve the original brief across steers and resumes. An unmatched query returns an empty list. The local lexical matcher does not translate or infer synonyms.
+For manual catalogue inspection only, use `learn.recall(query, lane, limit=3)`. The bounded brief path uses `brief_memory.freeze` and `relevance.select` instead. Returned rows expose `id`, `lane`, `rule`, `counterexample`, `source`, `holdout` and `skill`. Maximum five. Include both rule and exception. Current task constraints take precedence. Preserve the original brief across steers and resumes. An unmatched query returns an empty list. The local lexical matcher does not translate or infer synonyms.
 
 Promotion checks historical review, brief, gate and proof report hashes. It does not rerun an old checkout. Reviewer attestations are local records, not cryptographic identities. A successful holdout is an admission threshold, not an estimate of uplift. Compare later rejection rates, cost and quality in comparable jobs. To test offline, run `python -B -m unittest -v test_learn`. The suite uses a temporary Git repository, real Director review and gate functions, and synthetic dsh events.
 

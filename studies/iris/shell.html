@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060709">
+<title>Iris · Laurentium</title>
+<style>
+/* FONT */
+:root {
+  color-scheme: dark;
+  --ground: #060709;
+  --ink: #f4f5f6;
+  --silver: #a9afb7;
+  --pad: clamp(44px, 5vw, 136px);
+  --top: max(env(safe-area-inset-top), clamp(20px, 4.8vh, 80px));
+  --base: max(env(safe-area-inset-bottom), clamp(24px, 6vh, 96px));
+  --left: max(var(--pad), env(safe-area-inset-left));
+  --right: max(var(--pad), env(safe-area-inset-right));
+  --edge: clamp(48px, 4.4vw, 68px);
+  --mono: 440 clamp(12px, .88vw, 16px)/1.4 Mono, monospace;
+}
+* { box-sizing:border-box }
+body {
+  margin:0;background:var(--ground);color:var(--ink);
+  font: 470 clamp(15px, 1.13vw, 21px)/1.2 Geist, sans-serif;
+  letter-spacing:-.029em;-webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+main { height:100vh;height:100dvh;min-height:300px;position:relative;isolation:isolate;overflow:hidden }
+header,footer {
+  position:absolute;left:var(--left);right:var(--right);display:flex;
+  justify-content:space-between;align-items:center;
+}
+header { top:var(--top) }
+.brand { display:inline-flex;align-items:center;gap:.49em;font:555 1.36em/1 Geist,sans-serif;letter-spacing:-.05em }
+.brand svg { width:1.48em;height:1.29em; }
+button,input {
+  padding:0;min-width:44px;min-height:44px;margin:0;
+  background:none;border:none;cursor:pointer;color:inherit;
+  font:inherit;letter-spacing:inherit;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+button { display:grid;place-items:center;border-radius:100% }
+button:focus-visible,input:focus-visible { outline:2px solid #f5f7ff;outline-offset:4px }
+button svg {display:block;width:21px;height:21px}
+#expand,#return {
+  color:#d5d8e0;display:flex;gap:1.05em;border-radius:5px;
+  font-size:.96em;justify-content:end;
+}
+#expand:hover,#return:hover { color:white }
+#return { position:absolute;right:var(--right);top:var(--top);visibility:hidden;opacity:0 }
+#return svg { stroke:var(--ground);stroke-width:4;paint-order:stroke;fill:var(--ink) }
+#iris {
+  position:absolute;left:65.5%;top:46.5%;
+  width:min(68vw,82vh);
+  width:min(68vw,82dvh);height:auto;aspect-ratio:1;
+  transform:translate(-50%,-50%);z-index:-1;display:block;
+}
+section {
+  position:absolute;left:var(--left);top:47.5%;
+  transform:translateY(-50%);user-select:none;
+}
+.eyebrow,#finish {
+  font:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:.012em;
+  color:var(--silver);display:flex;align-items:center;
+}
+.eyebrow { gap:1.04em }
+.eyebrow i {width:2.55em;height:1px;background:#626973}
+h1 {
+  font:425 min(14.3vw,26vh)/.97 Geist,sans-serif;letter-spacing:-.062em;
+  margin:.09em 0 .205em -.069em;
+}
+.materials { display:flex;align-items:center;gap:1em;margin-left:-7px }
+#swatches { display:flex;gap:clamp(0px,.5vw,10px) }
+#swatches button { width:clamp(44px,3.5vw,66px);aspect-ratio:1;position:relative }
+#swatches button::before {
+  content:"";position:absolute;inset:18%;border-radius:50%;
+  box-shadow: inset 0 0 0 1px #dde5ff29, inset 0 1px 2.5px #ffffff3b;
+  background:radial-gradient(circle at 33% 19%,#ffffff42,transparent 42%),
+             linear-gradient(137deg,var(--glint) 0%,var(--body) 24%,var(--dark) 56%,var(--edge-light) 88%);
+}
+#swatches button:first-child {--glint:#fcffff;--body:#c3c9d0;--dark:#5c646b;--edge-light:#a9afb7}
+#swatches button:nth-child(2) {--glint:#b0dfff;--body:#477fff;--dark:#0d2597;--edge-light:#507fff}
+#swatches button:nth-child(3) {--glint:#fff2bd;--body:#ffb64e;--dark:#974001;--edge-light:#e69932}
+#swatches button::after {
+  content:"";position:absolute;inset:7%;border:1px solid transparent;border-radius:50%;
+}
+#swatches [aria-pressed=true]::after { border-color:var(--ink) }
+@media(hover:hover) {
+  #swatches button[aria-pressed=false]:hover::after {border-color:#757d86}
+}
+#finish { color:#ccd0d7;font-size:clamp(13px,1vw,17px) }
+footer { bottom:var(--base);gap:clamp(24px,2.7vw,76px) }
+#power {
+  width:var(--edge);height:var(--edge);border:1px solid #646b74;flex:0 0 auto;
+}
+#power svg {width:44%;height:44%}
+#power:hover,#power:active {background:var(--ink);color:var(--ground);border-color:transparent}
+#power[aria-label="Pause"] .play,#power[aria-label="Play"] .pause {display:none}
+.track { flex:1;height:var(--edge);position:relative;min-width:48px;--pos:0% }
+.track input {
+  position:absolute;inset:0;opacity:0;cursor:ew-resize;touch-action:pan-y;
+  width:100%;height:100%;z-index:1;appearance:none;
+}
+.track input::-webkit-slider-thumb {appearance:none;width:1px;height:44px}
+.track input::-moz-range-thumb {width:1px;height:44px;border:0}
+.track:has(input:focus-visible) {outline:1px solid var(--ink);outline-offset:6px}
+.rail {
+  position:absolute;top:43%;width:100%;height:1px;
+  background:linear-gradient(to right,var(--ink) var(--pos),#4d545b var(--pos));
+}
+.needle {
+  display:block;position:absolute;top:calc(43% - 10px);left:var(--pos);
+  width:2px;height:23px;transform:translateX(-1px);background:var(--ink);
+}
+.ticks {
+  position:absolute;inset:calc(43% + 5px) 0 auto;height:8px;
+  background:linear-gradient(to right,#858b92 1px,transparent 1px) 0 0/12.5% 8px repeat-x,
+             linear-gradient(to right,#383e44 1px,transparent 1px) 0 0/1.25% 4px repeat-x;
+}
+.ticks::after {content:"";width:1px;height:8px;background:#858b92;position:absolute;right:0}
+.clock {font:var(--mono);font-size:clamp(13px,1vw,17px);letter-spacing:-.03em;display:flex;gap:.72em;white-space:nowrap}
+.clock b {font-weight:inherit;font-variant-numeric:tabular-nums}
+.clock span {color:#9298a0}
+.clock i {font-style:normal;color:#616871}
+main.art :is(header,section,footer) {display:none}
+main.art #iris { width:100%;height:100%;left:0;top:0;transform:none;cursor:none }
+main.art.show-exit #iris {cursor:default}
+main.art.show-exit #return,main.art #return:focus-visible {visibility:visible;opacity:1}
+@media(prefers-reduced-motion:no-preference) {
+  #swatches button::after,#power,#return {transition:opacity .18s,border-color .16s,background .16s,color .16s}
+}
+@media(max-aspect-ratio:1/1) {
+  :root {
+    --pad:clamp(20px,6.1vw,60px);--edge:clamp(46px,8vw,60px);
+    --top:max(env(safe-area-inset-top),clamp(12px,3.2dvh,42px));
+    --base:max(env(safe-area-inset-bottom),clamp(14px,4.4dvh,64px));
+  }
+  .brand {font-size:clamp(19px,4vw,26px)}
+  #expand {justify-content:center;margin-right:-10px}
+  #expand span {display:none}
+  #iris {
+    top:40dvh;left:50%;
+    width:min(100vw, calc(68dvh - 100px));
+  }
+  section {
+    top:auto;bottom:calc(var(--base) + var(--edge) + clamp(23px,5vh,60px));
+    right:var(--right);display:flex;justify-content:space-between;align-items:end;
+    transform:none;
+  }
+  h1 {font-size:min(24vw,13.7dvh);margin:.12em 0 -.095em -.065em}
+  .eyebrow {gap:.72em}
+  .eyebrow i {width:1.8em}
+  .materials {flex-direction:column-reverse;align-items:end;gap:4px;margin:0 -6px -.32em 0}
+  #swatches {gap:clamp(0px,1.25vw,8px)}
+  #finish {margin-right:.54em;font-size:12px}
+  footer {gap:clamp(16px,4.6vw,28px)}
+  .clock {font-size:12px;display:grid;gap:2px}
+  .clock i {display:none}
+  .ticks {background-size:25% 8px,3.125% 4px}
+}
+@media(max-height:540px) and (min-aspect-ratio:1/1) {
+  :root {--top:max(env(safe-area-inset-top),4px);--base:max(env(safe-area-inset-bottom),8px);--pad:4.8vw;--edge:44px}
+  #iris {width:min(60vw,73dvh);top:46%}
+  .brand {font-size:18px}
+  h1 {font-size:min(15vw,23vh);margin:.09em 0 .16em -.085em}
+  .materials {gap:5px}
+  section {top:47%}
+  footer {gap:18px}
+}
+@media(max-width:760px) and (min-aspect-ratio:1/1) {
+  .materials {gap:4px}
+  #swatches {gap:0}
+  #finish {display:none}
+  #expand span {display:none}
+}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="iris" width="800" height="800" role="img" aria-label="Iris, an animated kinetic sculpture in silver"></canvas>
+  <header>
+    <div class="brand"><svg viewBox="0 0 42 34" fill="currentColor" aria-hidden="true"><path d="M14 2h6L8 27h6l-2.4 5H0Zm10 0h6L18 27h6l-2.4 5H9.8Zm10 0h6L28 27h13l-2.4 5H19.8Z"/></svg>Laurentium</div>
+    <button id="expand" aria-label="View full screen" title="View full screen (F)"><span>Full screen</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+  </header>
+  <section aria-label="Iris material study">
+    <div><div class="eyebrow">Study <i></i> 01</div><h1>Iris</h1></div>
+    <div class="materials">
+      <div id="swatches" role="group" aria-label="Choose a material">
+        <button aria-label="Silver" title="Silver" aria-pressed="true"></button>
+        <button aria-label="Cobalt" title="Cobalt" aria-pressed="false"></button>
+        <button aria-label="Amber" title="Amber" aria-pressed="false"></button>
+      </div>
+      <output id="finish">Silver</output>
+    </div>
+  </section>
+  <footer>
+    <button id="power" aria-label="Pause" title="Play or pause (Space)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="pause" d="M7 5h3.5v14H7zM14 5h3.5v14H14z"/><path class="play" d="M6 4.5 20 12 6 19.5Z"/></svg></button>
+    <div class="track"><div class="rail"></div><div class="ticks"></div><i class="needle"></i><input type="range" id="scrub" aria-label="Frame" min="0" max="239" value="0" step="1"></div>
+    <div class="clock" aria-hidden="true"><b>00.00</b><i>/</i><span>08.00</span></div>
+  </footer>
+  <button id="return" aria-label="Exit full screen" title="Exit full screen (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3 12 11 20 3 21 4 13 12 21 20 20 21 12 13 4 21 3 20 11 12 3 4Z"/></svg></button>
+</main>
+<script>/* ENGINE */</script>
+<script>
+(() => {
+  'use strict'
+  const $ = x => document.querySelector(x)
+  const main = $('main'), canvas = $('#iris'), scrub = $('#scrub'), track = $('.track')
+  const clock = $('.clock b'), power = $('#power'), finish = $('#finish')
+  const swatches = [...document.querySelectorAll('#swatches button')]
+  const params = new URLSearchParams(location.search)
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+  const fps = 30, count = 240
+  const bound = (n, max) => Number.isFinite(+n) ? Math.max(0,Math.min(max,Math.floor(+n))) : 0
+  const format = i => (i/fps).toFixed(2).padStart(5,'0')
+  let material = bound(params.get('material'),2)
+  let frame = bound(params.get('frame'),count-1)
+  let playing = false, start = 0, animator = 0, hideTimer
+  let art = params.get('art') === '1'
+  function paint() {
+    window.drawIris(canvas,frame/count,material)
+    scrub.value = String(frame)
+    scrub.setAttribute('aria-valuetext',format(frame)+' seconds')
+    track.style.setProperty('--pos',(100*frame/(count-1))+'%')
+    clock.textContent = format(frame)
+  }
+  function resize() {
+    const rect = canvas.getBoundingClientRect(), ratio = Math.min(devicePixelRatio||1,2)
+    const w = Math.max(1,Math.round(rect.width*ratio)), h = Math.max(1,Math.round(rect.height*ratio))
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    paint()
+  }
+  function setMaterial(i) {
+    material = bound(i,swatches.length-1)
+    swatches.forEach((el,j) => el.setAttribute('aria-pressed',String(j===material)))
+    finish.textContent = swatches[material].getAttribute('aria-label')
+    canvas.setAttribute('aria-label','Iris, an animated kinetic sculpture in '+finish.textContent.toLowerCase())
+  }
+  function tick(now) {
+    if (!playing) return
+    const next = Math.max(0,Math.floor((now-start)*fps/1000)) % count
+    if (next !== frame) {
+      frame = next
+      paint()
+    }
+    animator = requestAnimationFrame(tick)
+  }
+  function play(enable) {
+    playing = !!enable
+    power.setAttribute('aria-label',playing?'Pause':'Play')
+    cancelAnimationFrame(animator)
+    if (playing) {
+      start = performance.now()-frame*1000/fps
+      animator = requestAnimationFrame(tick)
+    }
+  }
+  function seek(i,m=material) {
+    play(false)
+    frame = bound(i,count-1)
+    if (m!==material) setMaterial(m)
+    paint()
+    return {frame, phase:frame/count, material}
+  }
+  function showExit() {
+    if (!art) return
+    main.classList.add('show-exit')
+    clearTimeout(hideTimer)
+    hideTimer = setTimeout(() => main.classList.remove('show-exit'),2100)
+  }
+  function setArt(enabled, request=true) {
+    art = enabled
+    main.classList.toggle('art',art)
+    if (art) {
+      if (request) {
+        showExit()
+        document.documentElement.requestFullscreen?.().catch(()=>{})
+      }
+    } else {
+      main.classList.remove('show-exit')
+      if (document.fullscreenElement) document.exitFullscreen().catch(()=>{})
+      if (request) $('#expand').focus({preventScroll:true})
+    }
+    resize()
+  }
+  $('#expand').onclick = () => setArt(true)
+  $('#return').onclick = () => setArt(false)
+  canvas.onpointermove = showExit
+  canvas.onpointerdown = showExit
+  document.addEventListener('fullscreenchange',() => {
+    if (art && !document.fullscreenElement) setArt(false,false)
+  })
+  scrub.oninput = () => seek(scrub.value)
+  scrub.onpointerdown = () => play(false)
+  power.onclick = () => play(!playing)
+  swatches.forEach((b,i) => b.onclick = () => { setMaterial(i); paint() })
+  document.addEventListener('keydown',e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.code==='Space') {
+      if (e.target.tagName==='BUTTON') return
+      e.preventDefault()
+      if (!e.repeat) play(!playing)
+    } else if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
+      e.preventDefault()
+      const direction = e.key==='ArrowRight'?1:-1
+      if (swatches.includes(e.target)) {
+        const i = (material+direction+3)%3
+        swatches[i].focus()
+        swatches[i].click()
+      } else {
+        seek((frame+direction*(e.shiftKey?30:1)+count)%count)
+      }
+    } else if (['1','2','3'].includes(e.key)) {
+      setMaterial(+e.key-1)
+      paint()
+    } else if (e.key.toLowerCase()==='f' && !e.repeat) {
+      setArt(!art)
+    } else if (e.key==='Escape' && art) {
+      setArt(false)
+    }
+  })
+  reduce.addEventListener('change',e=>{ if (e.matches) play(false) })
+  window.addEventListener('resize',resize)
+  document.fonts.ready.then(() => {
+    setMaterial(material)
+    setArt(art,false)
+    window.player = {fps, frames:count, seek, play:()=>play(true), pause:()=>play(false),
+      get state(){return {frame,material,art,playing}}, setArt:(enable)=>setArt(!!enable,false)}
+    play(!reduce.matches && !params.has('frame'))
+  })
+})()
+</script>
+</body>
+</html>

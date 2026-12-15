@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from telemetry import summary
@@ -49,6 +50,41 @@ class TestSummary(unittest.TestCase):
         self.assertIsNone(got["usage"]["cacheHitRate"])
         self.assertIsNone(got["usage"]["inputTokens"])
         self.assertEqual(got["usage"]["samples"], 1)
+
+    def test_context_is_last_step_input_only(self):
+        with patch.dict(os.environ):
+            os.environ.pop("DIRECTOR_CONTEXT_WARN_TOKENS", None)
+            heavy = dict(STEP, usage=dict(inputTokens=2000, cacheReadTokens=117000,
+                                          cacheWriteTokens=1000, outputTokens=30000))
+            got = self.read(*OPEN, STEP, heavy, FINAL, EXIT)
+            self.assertTrue(got["eligible"])
+            self.assertEqual(got["context"], dict(input_tokens=120000, warn_tokens=120000, warning=True))
+            self.assertTrue(any("Keep this session" in a for a in got["advice"]))
+            got = self.read(*OPEN, heavy, STEP, dict(type="status", phase="step_start"))
+            self.assertFalse(got["context"]["warning"])
+            self.assertEqual(got["context"]["input_tokens"], 100)
+            self.assertEqual(got["usage"]["inputTokens"], 2012)
+            got = self.read(*OPEN, heavy, EXIT, *RESUME)
+            self.assertIsNone(got["context"]["input_tokens"])
+            self.assertIsNone(got["context"]["warning"])
+            got = self.read(*OPEN, heavy, EXIT, *RESUME, STEP)
+            self.assertEqual(got["context"]["input_tokens"], 100)
+
+    def test_context_partial_or_truncated_step(self):
+        for step in [dict(type="status", phase="step_end"),dict(STEP, truncated=True),
+                     dict(STEP, usage=dict(inputTokens=4, cacheReadTokens=10)),
+                     dict(STEP, usage=dict(STEP["usage"], cacheWriteTokens=-1))]:
+            info = self.read(*OPEN, STEP, step)["context"]
+            self.assertIsNone(info["input_tokens"])
+            self.assertIsNone(info["warning"])
+
+    def test_bad_context_threshold_cannot_break_review(self):
+        for value in ("0", "-1", "abc", "0.5", " "):
+            with patch.dict(os.environ, DIRECTOR_CONTEXT_WARN_TOKENS=value):
+                got = self.read(*OPEN, STEP, FINAL, EXIT)
+                self.assertTrue(got["eligible"])
+                self.assertEqual(got["context"]["warn_tokens"],120000)
+                self.assertIn("Invalid DIRECTOR_CONTEXT_WARN_TOKENS",got["advice"][-1])
 
     def test_only_latest_cycle(self):
         got = self.read(*OPEN, FINAL, EXIT, *RESUME, EXIT)

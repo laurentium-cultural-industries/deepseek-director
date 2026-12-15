@@ -10,6 +10,7 @@ from receipts import checked_gate, check_review
 from telemetry import summary
 
 BASE = Path(os.getenv("DIRECTOR_STATE",HERE/".state")).resolve()
+LESSON_BASE = None  # Only the isolated Eve handoff sets a parent vault.
 MDL = Path(os.getenv("LCI_MDL","/workspace/model-delegate/bin/mdl")).resolve()
 RUNS = Path(os.getenv("LCI_RUNS","/workspace/model-delegate/runs")).resolve()
 
@@ -29,7 +30,7 @@ def run_dir(folder,j):
 
 def init(a,folder):
     need(not folder.exists(),"ID already prepared. Use status, steer or resume.")
-    root=foundry(a.foundry)
+    root=None if a.focus else foundry(a.foundry)
     target=a.url or (PROJECTS[a.project]["alias"] if a.project else None)
     preset=LANES[a.lane][0]
     if preset=="web":
@@ -63,6 +64,11 @@ def init(a,folder):
            task=a.task,cause=a.cause,context=context,url=target,cuts=cuts,gates=gates,selfmod=a.selfmod,
            repeat=a.repeat or preset=="demo04",foundry=str(root) if root else None,
            matches=search(root,a.find or a.task,6) if root and (a.find or cuts) else [])
+    j["auto_memory"]=not a.no_memory
+    if a.focus:
+        from focus import prepare
+        text=prepare(a,j)
+        return save_brief(folder,j,text)
     j["studio"]=catalog.resolve(a.lane,a.task+" "+a.cause,a.workflow)
     j["eve"]=a.eve or j["studio"]["eve_default"]
     j["team_plan"]=[
@@ -90,12 +96,18 @@ def init(a,folder):
     if root and engine=="mdl":
         text+=f"\nOn-demand catalogue lookup — python3 -B {shlex.quote(str(HERE/'library_index.py'))} --root {shlex.quote(str(root))} QUERY\n"
     if attached: text="# Supervisor supplement only. Existing prompt unchanged.\n\n"+text
+    return save_brief(folder,j,text)
+
+def save_brief(folder,j,text):
+    import brief_memory
+    text+=brief_memory.freeze(j,LESSON_BASE or folder.parent,j["auto_memory"])
     folder.mkdir(parents=True)
     (folder/"brief.md").write_bytes(text.encode())
     j["brief_hash"]=digest(folder/"brief.md")
     write(folder/"job.json",j)
-    return dict(job=a.job,brief=str(folder/"brief.md"),engine=engine,attached=attached,
-                matches=[x["id"] for x in j["matches"]],gates=gates)
+    return dict(job=j["id"],brief=str(folder/"brief.md"),engine=j["engine"],attached=j["attached"],
+                matches=[x["id"] for x in j["matches"]],gates=j["gates"],
+                memory_bytes=j["memory"]["bytes"],lesson_count=len(j["memory"]["lessons"]))
 
 def cmd_start(folder,j,run):
     need(not j["attached"] and not run.exists(),"Existing job. Use steer or resume.")
@@ -150,24 +162,28 @@ def guide(folder,j,run,action,msg,hard=False):
             f.write(f"\n- {stamp()} {msg}\n")
     return 0
 
-def dispatch(folder,j,run):
+def dispatch(folder,j,run,*,snapshot=None,stall_seconds=300):
     """One screen for a supervising bot. Inspection only. Never spend, approve or launch."""
     job=j["id"]
     if not run.exists():
         return {"action":"read_brief","path":str(folder/"brief.md"),"launch":"start "+job}
-    s=summary(run)
-    choice={"job":job,"state":s["state"],"cycle":s["cycles"],"usage":s["usage"],"recent":s["recent_tools"]}
+    s=snapshot if snapshot is not None else summary(run)
+    choice={"job":job,"state":s["state"],"cycle":s["cycles"],"usage":s["usage"],
+            "recent":s["recent_tools"],"context":s["context"]}
     if s["pending"]:
         return dict(choice,action="relay",ids=s["pending"],path=str(run/"requests"),
                     instruction="Resolve each ID once. Reuse an existing connector receipt before retrying.")
     if s["state"] in ("running","queued"):
         signals=[]
+        if s["context"]["warning"]:
+            from telemetry import CONTEXT_WARNING
+            signals.append(CONTEXT_WARNING)
         if s["repeats"]>=3: signals.append("Repeated tool arguments")
         if s["inspection_steps"]>=10: signals.append("Ten steps of reading, bookkeeping or no tool calls")
         if s["state"]=="running":
             try:
                 age=max(0,int(time.time()-(run/"events.jsonl").stat().st_mtime))
-                if age>=300: signals.append(f"No event for {age} seconds")
+                if age>=stall_seconds: signals.append(f"No event for {age} seconds")
             except OSError:
                 signals.append("Cannot inspect the event log")
         if signals:
@@ -180,6 +196,11 @@ def dispatch(folder,j,run):
     last=read(docs[-1]) if docs else {}
     if last.get("decision")=="revise" and last.get("cycle")==s["cycles"]:
         return dict(choice,action="repair",instruction=last["note"],route="resume "+job)
+    if j.get("focus"):
+        from focus import changed
+        try: changed(j)
+        except (ValueError,OSError) as exc:
+            return dict(choice,action="investigate",reasons=[str(exc)],can_resume=bool(s["session"]))
     current=boundary(j,run)
     invalid=(OSError,ValueError,KeyError,TypeError,AttributeError)
     if last.get("decision")=="accept" and last.get("scope")==current:
@@ -210,12 +231,15 @@ def parser():
     sub.add_parser("inspect").add_argument("run",type=Path)
     w=sub.add_parser("watch")
     w.add_argument("jobs",nargs="+",type=ident)
-    w.add_argument("--stall",type=int,default=5)
-    for verb in ("init","attach","start","status","next","steer","resume","stop","answer","diff","gate","review","lesson"):
+    w.add_argument("--stall",type=int,default=5,help="Idle threshold in minutes")
+    w.add_argument("--timeout",type=int,help="Native wait in seconds, default 900. Zero samples once.")
+    for verb in ("init","attach","start","status","next","memory","steer","resume","stop","answer","diff","gate","review","lesson"):
         p=sub.add_parser(verb)
         p.add_argument("job",type=ident)
         if verb in ("init","attach"):
             if verb=="init": p.add_argument("--cwd",required=True)
+            p.add_argument("--no-memory",action="store_true",help="Omit automatic lesson recall when preparing the brief")
+            p.add_argument("--focus",metavar="FILE",help="Native lead writes a single project-root file. Supervisor runs the checks.")
             p.add_argument("--engine",choices=["mdl","native"],default="mdl")
             p.add_argument("--lane",choices=LANES,required=True)
             p.add_argument("--task",required=True)
@@ -267,14 +291,23 @@ def main(argv=None):
     if c=="inspect": return emit(summary(a.run))
     if c=="watch":
         need(a.stall>0,"Positive stall interval required")
-        for key in a.jobs:
-            need(read(BASE/key/"job.json")["engine"]=="mdl","Use status for native jobs")
-        return mdl("watch","--stall",a.stall,*a.jobs)
+        jobs={key:read(BASE/key/"job.json") for key in a.jobs}
+        need(all(key==j["id"] for key,j in jobs.items()),"Job identity mismatch")
+        backends={j["engine"] for j in jobs.values()}
+        if backends=={"mdl"}:
+            need(a.timeout is None,"--timeout applies only to native jobs")
+            return mdl("watch","--stall",a.stall,*a.jobs)
+        need(backends=={"native"},"Watch native and mdl jobs in separate terminals")
+        from native_watch import watch
+        return emit(watch(BASE,jobs,dispatch,a.stall*60,a.timeout))
     folder=BASE/a.job
     if c in ("init","attach"): return emit(init(a,folder))
     j=read(folder/"job.json")
     need(a.job==j["id"],"Job identity mismatch")
     run=run_dir(folder,j)
+    if c=="memory":
+        from brief_memory import describe
+        return emit(describe(folder,j))
     if c in ("start","resume") or (c=="steer" and a.hard):
         lock=folder/"start.lock"
         try:

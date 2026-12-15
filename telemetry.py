@@ -6,6 +6,7 @@ are added to the returned lead counters. One NDJSON record is read at a time.
 """
 import hashlib
 import json
+import os
 from collections import Counter, deque
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +15,25 @@ BUCKETS = ("inputTokens", "cacheReadTokens", "cacheWriteTokens", "outputTokens")
 WAIT = {"wait_agent", "job_output", "ask_user_question"}
 BOOKKEEPING = {"todo_write", "team_task_update", "update_goal"}
 INSPECTION = {"read", "glob", "grep", "list", "list_dir", "read_file"}
+DEFAULT_WARN_TOKENS = 120_000
+CONTEXT_WARNING = "Large input. Keep this session and summarize progress, blockers and the next edit briefly."
+
+
+def _context(latest_input, advice, focused=False):
+    """One lead request in this invocation. Aggregated billing totals stay separate."""
+    fallback=48_000 if focused else DEFAULT_WARN_TOKENS
+    raw = os.environ.get("DIRECTOR_CONTEXT_WARN_TOKENS", str(fallback)).strip()
+    try:
+        limit = int(raw) if raw.isascii() and raw.isdecimal() else 0
+    except ValueError:
+        limit = 0
+    if limit <= 0:
+        limit = fallback
+        advice.append(f"Invalid DIRECTOR_CONTEXT_WARN_TOKENS. Using {limit}.")
+    warning = None if latest_input is None else latest_input >= limit
+    if warning:
+        advice.append(CONTEXT_WARNING)
+    return dict(input_tokens=latest_input, warn_tokens=limit, warning=warning)
 
 
 def _invalid(*_):
@@ -95,6 +115,7 @@ def summary(run: Path) -> dict:
         advice.append("Resolve pending IDs once. Check the connector receipt before any retry.")
 
     tools, totals, seen = Counter(), Counter(), Counter()
+    latest_input = None
     tail = deque(maxlen=5)
     inspection_steps, inspection_only = 0, True
     session = ""
@@ -120,6 +141,7 @@ def summary(run: Path) -> dict:
                             if action != ("resume" if cycles else "start"):
                                 _invalid()
                             cycles += 1
+                            latest_input = None
                             inspection_steps, inspection_only = 0, True
                             tail.clear()
                             opened = final = completed = failed = exited = False
@@ -186,6 +208,7 @@ def summary(run: Path) -> dict:
                             repeats = repeats + 1 if key == prior else 1
                             prior, peak = key, max(peak, repeats)
                     elif kind == "status" and event.get("phase") == "step_end":
+                        latest_input = None
                         steps += 1
                         inspection_steps = inspection_steps + 1 if inspection_only else 0
                         inspection_only = True
@@ -201,6 +224,8 @@ def summary(run: Path) -> dict:
                                     seen[key] += 1
                                     totals[key] += value
                             samples += 1
+                            if not event.get("truncated") and all(k in usage for k in BUCKETS[:3]):
+                                latest_input = sum(usage[k] for k in BUCKETS[:3])
                 except (ValueError, TypeError, AttributeError, RecursionError):
                     malformed += 1
                     if len(bad_lines) < 5:
@@ -238,6 +263,7 @@ def summary(run: Path) -> dict:
     if not reasons:
         advice.append("Open the artifact or diff and check independent gate receipts before acceptance.")
     return dict(eligible=not reasons, session=session, state=state, pending=pending,
+                context=_context(latest_input, advice, metadata.get("focused") is True),
                 reasons=reasons, advice=advice, cycles=cycles, usage=usage,
                 inspection_steps=inspection_steps,
                 tool_counts=dict(tools), tool_errors=errors, recent_tools=list(tail),

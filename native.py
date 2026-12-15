@@ -28,23 +28,30 @@ def account_patch():
   disabled: false
 """
 
-def config(foundry=None):
+def config(foundry=None, *, focused=False):
     import studio, creative_mcp
     args = ["-B",str(HERE/"bridge.py")]
     if foundry: args.extend(["--foundry",str(foundry)])
     account=auth_mode()=="account"
     provider="deepseek-account" if account else "deepseek-official"
-    return (account_patch() if account else "") + """- id: agent-default-model
+    effort="high" if focused else "max"
+    # The pinned basic compactor checks the smaller of ratio and available budget.
+    ratio,keep=("0.0625",8192) if focused else ("0.125",24576)
+    common = (account_patch() if account else "") + """- id: agent-default-model
   config:
     provider: """ + provider + """
     model: deepseek-flash
-    reasoningEffort: max
+    reasoningEffort: """ + effort + """
 - id: llm-deepseek
   config:
-    reasoningEffort: max
+    reasoningEffort: """ + effort + """
+- id: compaction-basic
+  config:
+    thresholdRatio: """ + ratio + """
+    retainTokens: """ + str(keep) + """
 - id: agent-team
   config:
-    defaultEnabled: true
+    defaultEnabled: """ + ("false" if focused else "true") + """
     maxTasks: 256
 - id: subagent
   config:
@@ -53,7 +60,15 @@ def config(foundry=None):
 - id: session-log-deepseek
   config:
     enabled: false
-- insert:
+"""
+    if focused:
+        return common+"""- id: tool-result-pruner
+  config:
+    thresholdChars: 4096
+    headChars: 2048
+    tailChars: 768
+"""
+    return common + """- insert:
     - id: mcp-lci-director
       name: '@deepseek-ai/dsh-mcp-client'
       config:
@@ -95,11 +110,15 @@ def invoke(home,j,run,msg=None,sid=None):
     if mode=="environment" and not env.get("DEEPSEEK_API_KEY"):
         raise ValueError("Native headless needs DEEPSEEK_API_KEY on this machine. No request sent.")
     if not msg:
-        patch=config(j.get("foundry"))
+        if j.get("focus"):
+            from focus import target,checksum
+            if checksum(target(j["cwd"],j["focus"]))!=j["original"]:
+                raise ValueError("Focus target changed since preparation")
+        patch=config(j.get("foundry"),focused=bool(j.get("focus")))
         run.mkdir()
         for name in ("requests","responses"): (run/name).mkdir()
         (run/"STEER.md").write_text("# Supervisor\n",encoding="utf8")
-        (run/"meta.json").write_text(json.dumps({"harness":"dsh","cwd":j["cwd"],"auth":mode}),encoding="utf8")
+        (run/"meta.json").write_text(json.dumps({"harness":"dsh","cwd":j["cwd"],"auth":mode,"focused":bool(j.get("focus"))}),encoding="utf8")
         (run/"native.patch.yml").write_text(patch,encoding="utf8")
     cmd+=["--profile","headless","--patch",str(run/"native.patch.yml"),
           "--json","--permission-mode","workspace-write"]
@@ -113,6 +132,9 @@ If shell preparation fails, use the native read and patch tools for the scoped c
 Supervisor folder {run}. Use lci-director MCP on demand.
 Read STEER.md in that folder before each edit and gate. For external dependencies, create the next requests/N.json with kind, tool, args and why. Check responses/N.json every 15s up to 40 times. Do independent work while waiting. Report an unresolved request as blocked. Write the delivery report to {run / 'result.md'}.
 """ + (msg or (run.parent/"brief.md").read_text(encoding="utf8"))
+    if j.get("focus"):
+        from focus import prompt as focused_prompt
+        prompt=focused_prompt(j,run,msg or (run.parent/"brief.md").read_text(encoding="utf8"))
     status=run/"status"
     def event(log,name,**kw):
         log.write((json.dumps(dict(type="mdl",event=name,at=datetime.now(timezone.utc).isoformat(),**kw))+"\n").encode())

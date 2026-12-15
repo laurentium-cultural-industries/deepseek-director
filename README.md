@@ -4,7 +4,13 @@ Move one idea from an interactive site into a frame-accurate film. Pick a design
 
 **[Download the private release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest)** · [Eve editor](EVE.md) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skills](PACKS.md) · [Rendering](ENGINES.md) · [Learning](LEARNING.md)
 
-## See a finished piece
+## Director 3.1 · Iris
+
+Open **Iris.html** in the [release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest). Press 1, 2 or 3 to change the finish and drag the timeline to inspect the motion. The [original DeepSeek code and run measurements](studies/iris) accompany the film.
+
+For one file use [Focus](FOCUS.md). For a complete project use **Prepare DeepSeek** in the installed editor. In both paths automatic recall is limited to two approved rules with exceptions and 1,024 UTF-8 bytes in total. The [memory guide](LEARNING.md) explains approval and rollback.
+
+## Earlier studies
 
 Open **Tide.html** from [Releases](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest). Choose 04 and press Replay. The motion becomes the selected control. The earlier [Trace](studies/trace) includes the renderer for the original three studies. [Tide](studies/tide) adds a fourth, with its own mobile and timing checks.
 
@@ -93,7 +99,7 @@ These are alternatives for distinct situations. A hard steer invokes mdl's stop 
 | `odyssey` | 24 seconds at 60 fps, check renderer parity | Wide proof. Compare the two engines visually |
 | `code` / `improve` | Reproduction and neighbouring case, or scoped learning | Diff and configured gate receipts |
 
-Native mode uses `init ... --engine native` and runs in the foreground with an isolated home, workspace-write plus its job output directory, and the read-only `lci-director` MCP server. The Director server now offers twelve tools. OpenDesign, OpenMotion and both Eve servers are connected when installed. Scope their actions to the brief. The profile sets Flash, max effort, teams, seven children and one child level. Run `status` or soft `steer` in a second terminal. Interrupt the foreground process if necessary and `resume` the same recorded ID. Use mdl for blocking watch, hard steering, harness diff and live self-modification. The existing mdl team and max patches are used as installed. Its `--model` field is metadata in the inspected wrapper, so verify the effective provider when switching models. The optional team_plugin.py installer adds a separate mdl overlay. The mdl brief also supplies a local catalogue lookup command.
+Native mode uses `init ... --engine native` and runs in the foreground with an isolated home, workspace-write plus its job output directory, and the read-only `lci-director` MCP server. The Director server now offers twelve tools. OpenDesign, OpenMotion and both Eve servers are connected when installed. Scope their actions to the brief. The profile sets Flash, max effort, teams, seven children and one child level. Run `status` or soft `steer` in a second terminal. Interrupt the foreground process if necessary and `resume` the same recorded ID. Use [native watch](WATCH.md) for desktop jobs. Use mdl for hard steering, harness diff and live self-modification. The existing mdl team and max patches are used as installed. Its `--model` field is metadata in the inspected wrapper, so verify the effective provider when switching models. The optional team_plugin.py installer adds a separate mdl overlay. The mdl brief also supplies a local catalogue lookup command.
 
 ### Relay
 

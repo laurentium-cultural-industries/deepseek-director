@@ -44,6 +44,9 @@ def fingerprint(cwd):
     return dict(head=head,tree=h.hexdigest())
 
 def boundary(j,run):
+    if j.get("focus"):
+        from focus import changed
+        focus_digest=changed(j)
     r=summary(run)
     need(r["eligible"],"Review blocked. "+" ".join(r["reasons"]))
     need(Path(read(run/"meta.json")["cwd"]).resolve()==Path(j["cwd"]).resolve(),"Job worktree mismatch")
@@ -56,8 +59,10 @@ def boundary(j,run):
             event=json.loads(line)
             if event.get("type")=="mdl" and event.get("event") in ("start","resume"): started=event.get("at")
     need(started,"Missing invocation time")
-    return dict(started=started,session=r["session"],cycle=r["cycles"],events=digest(run/"events.jsonl"),
+    record=dict(started=started,session=r["session"],cycle=r["cycles"],events=digest(run/"events.jsonl"),
                 result=digest(run/"result.md"),**fingerprint(j["cwd"]))
+    if j.get("focus") and j.get("bind_focus"):record["focus_sha256"]=focus_digest
+    return record
 
 def gate(folder,j,run,key,argv):
     need(key in j["gates"] and argv and j["gates"][key]==argv,"Gate differs from the recorded argument list")
