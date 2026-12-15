@@ -1,7 +1,8 @@
 """Isolated, pinned dsh headless adapter. The mdl backend stays separate."""
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from direction import HERE
 
 VERSION = "0.3.0-rc.2"
@@ -28,19 +29,78 @@ def account_patch():
   disabled: false
 """
 
+# Model route. Default: DeepSeek through dsh's own providers. DIRECTOR_MODEL=<route>:<model> selects any
+# pi-ai route instead, e.g. anthropic:claude-sonnet-5-5, openai:gpt-5.2, gemini:gemini-3-pro,
+# openrouter:<vendor/model>, or gateway:<model> with DIRECTOR_MODEL_BASE_URL, DIRECTOR_MODEL_API and
+# DIRECTOR_MODEL_KEY_ENV for any OpenAI-compatible or self-hosted server. Only the key's variable name
+# is written into the profile; dsh resolves the key per request.
+ROUTES = {
+    "anthropic": ("anthropic-messages", "https://api.anthropic.com", "ANTHROPIC_API_KEY"),
+    "openai": ("openai-responses", "https://api.openai.com/v1", "OPENAI_API_KEY"),
+    "gemini": ("google-generative-ai", "https://generativelanguage.googleapis.com/v1beta", "GEMINI_API_KEY"),
+    "openrouter": ("openai-completions", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+}
+
+APIS = {"anthropic-messages", "openai-responses", "openai-completions", "google-generative-ai"}
+LOCAL = {"localhost", "127.0.0.1", "::1"}
+
+def local_http(url):
+    u=urlsplit(url)
+    return u.scheme=="http" and u.hostname in LOCAL
+
+def route():
+    spec=os.getenv("DIRECTOR_MODEL","").strip()
+    if not spec:
+        return None
+    name,_,model=spec.partition(":")
+    if name=="gateway":
+        api=os.getenv("DIRECTOR_MODEL_API","openai-completions")
+        url=os.getenv("DIRECTOR_MODEL_BASE_URL","")
+        key=os.getenv("DIRECTOR_MODEL_KEY_ENV","DIRECTOR_GATEWAY_API_KEY")
+        u=urlsplit(url)
+        if u.username or u.password or not u.hostname or any(ord(c)<33 or ord(c)==127 or c in "\"'" for c in url) or not (
+                u.scheme=="https" or local_http(url)):
+            raise ValueError("A gateway route needs DIRECTOR_MODEL_BASE_URL: https, or http on localhost, no credentials")
+        if api not in APIS:
+            raise ValueError("DIRECTOR_MODEL_API must be one of "+", ".join(sorted(APIS)))
+    elif name in ROUTES:
+        api,url,key=ROUTES[name]
+    else:
+        raise ValueError("DIRECTOR_MODEL must be <route>:<model> with route in "+", ".join([*ROUTES,"gateway"]))
+    if not model or len(model)>120 or any(ord(c)<32 or ord(c)==127 or c in "  '\"" for c in model):
+        raise ValueError("Name a model after the colon")
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", key):
+        raise ValueError("DIRECTOR_MODEL_KEY_ENV must be an environment variable name")
+    return dict(provider="director-"+name,model=model,api=api,base_url=url,key_env=key,spec="director-"+name+":"+model)
+
+def route_patch(r):
+    return f"""- insert:
+    - id: llm-pi-ai-{r['provider']}
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: {r['provider']}
+        apiKeyEnv: {r['key_env']}
+        api: {r['api']}
+        baseURL: {json.dumps(r['base_url'])}
+        models:
+          - id: {json.dumps(r['model'])}
+"""
+
 def config(foundry=None, *, focused=False):
     import studio, creative_mcp
     args = ["-B",str(HERE/"bridge.py")]
     if foundry: args.extend(["--foundry",str(foundry)])
-    account=auth_mode()=="account"
-    provider="deepseek-account" if account else "deepseek-official"
+    r=route()
+    account=auth_mode()=="account" and r is None
+    provider=r["provider"] if r else "deepseek-account" if account else "deepseek-official"
+    model=r["model"] if r else "deepseek-flash"
     effort="high" if focused else "max"
     # The pinned basic compactor checks the smaller of ratio and available budget.
     ratio,keep=("0.0625",8192) if focused else ("0.125",24576)
     common = (account_patch() if account else "") + """- id: agent-default-model
   config:
     provider: """ + provider + """
-    model: deepseek-flash
+    model: """ + json.dumps(model) + """
     reasoningEffort: """ + effort + """
 - id: llm-deepseek
   config:
@@ -61,6 +121,7 @@ def config(foundry=None, *, focused=False):
   config:
     enabled: false
 """
+    if r: common += route_patch(r)
     if focused:
         return common+"""- id: tool-result-pruner
   config:
@@ -100,15 +161,27 @@ def validate(state,foundry):
     r=subprocess.run(cmd+["--profile","headless","--patch",str(patch),"--dump-config"],
                      env=safe,capture_output=True,timeout=90)
     if r.returncode: raise ValueError("Profile validation failed. Inspect local dsh --dump-config diagnostics.")
-    expected=[b"mcp-lci-director",b"agent-team",b"deepseek-flash",b"maxActiveSubagents",b"reasoningEffort",b"defaultEnabled",b"customSkillDirs"]
+    rt=route()
+    expected=[b"mcp-lci-director",b"agent-team",(rt["model"] if rt else "deepseek-flash").encode(),b"maxActiveSubagents",b"reasoningEffort",b"defaultEnabled",b"customSkillDirs"]
     if not all(token in r.stdout for token in expected): raise ValueError("Profile output incomplete")
-    return {"dsh":VERSION,"validated":True,"patch":str(patch),"auth":auth_mode(),"api_key_available":bool(env.get("DEEPSEEK_API_KEY"))}
+    key=rt["key_env"] if rt else "DEEPSEEK_API_KEY"
+    return {"dsh":VERSION,"validated":True,"patch":str(patch),"auth":auth_mode(),
+            "route":rt["spec"] if rt else "deepseek-official:deepseek-flash",
+            "api_key_available":bool(env.get(key))}
 
 def invoke(home,j,run,msg=None,sid=None):
     cmd,env=runtime(home)
-    mode=auth_mode() if not msg else json.loads((run/"meta.json").read_text(encoding="utf8")).get("auth","environment")
-    if mode=="environment" and not env.get("DEEPSEEK_API_KEY"):
-        raise ValueError("Native headless needs DEEPSEEK_API_KEY on this machine. No request sent.")
+    meta=json.loads((run/"meta.json").read_text(encoding="utf8")) if msg else {}
+    mode=meta.get("auth","environment") if msg else auth_mode()
+    r=route()
+    spec=r["spec"] if r else "deepseek"
+    if msg:
+        saved=meta.get("route","deepseek")
+        if saved!=spec:
+            raise ValueError(f"This session started on {saved}; restore DIRECTOR_MODEL before resuming. No request sent.")
+    key=r["key_env"] if r else "DEEPSEEK_API_KEY"
+    if (mode=="environment" or r) and not env.get(key) and not (r and local_http(r["base_url"])):
+        raise ValueError(f"Native headless needs {key} on this machine. No request sent.")
     if not msg:
         if j.get("focus"):
             from focus import target,checksum
@@ -118,7 +191,7 @@ def invoke(home,j,run,msg=None,sid=None):
         run.mkdir()
         for name in ("requests","responses"): (run/name).mkdir()
         (run/"STEER.md").write_text("# Supervisor\n",encoding="utf8")
-        (run/"meta.json").write_text(json.dumps({"harness":"dsh","cwd":j["cwd"],"auth":mode,"focused":bool(j.get("focus"))}),encoding="utf8")
+        (run/"meta.json").write_text(json.dumps({"harness":"dsh","cwd":j["cwd"],"auth":mode,"focused":bool(j.get("focus")),"route":spec}),encoding="utf8")
         (run/"native.patch.yml").write_text(patch,encoding="utf8")
     cmd+=["--profile","headless","--patch",str(run/"native.patch.yml"),
           "--json","--permission-mode","workspace-write"]
