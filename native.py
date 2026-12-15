@@ -7,13 +7,36 @@ from direction import HERE
 VERSION = "0.3.0-rc.2"
 MODULES = HERE / ".runtime/node_modules"
 
+def auth_mode():
+    mode=os.getenv("DIRECTOR_DSH_AUTH","environment")
+    if mode not in ("environment","account"):
+        raise ValueError("DIRECTOR_DSH_AUTH must be environment or account")
+    return mode
+
+def account_patch():
+    # dsh owns the sign-in. Only pass its documented store path, never its contents.
+    store=Path.home()/".dsh"/".credentials.yaml"
+    if not store.is_file():
+        raise ValueError("Sign in to the desktop DeepSeek Harness first.")
+    return """- id: credentials
+  disabled: false
+  config:
+    path: """ + json.dumps(str(store)) + """
+- id: authorization
+  disabled: false
+- id: deepseek-account
+  disabled: false
+"""
+
 def config(foundry=None):
     import studio, creative_mcp
     args = ["-B",str(HERE/"bridge.py")]
     if foundry: args.extend(["--foundry",str(foundry)])
-    return """- id: agent-default-model
+    account=auth_mode()=="account"
+    provider="deepseek-account" if account else "deepseek-official"
+    return (account_patch() if account else "") + """- id: agent-default-model
   config:
-    provider: deepseek-official
+    provider: """ + provider + """
     model: deepseek-flash
     reasoningEffort: max
 - id: llm-deepseek
@@ -64,20 +87,24 @@ def validate(state,foundry):
     if r.returncode: raise ValueError("Profile validation failed. Inspect local dsh --dump-config diagnostics.")
     expected=[b"mcp-lci-director",b"agent-team",b"deepseek-flash",b"maxActiveSubagents",b"reasoningEffort",b"defaultEnabled",b"customSkillDirs"]
     if not all(token in r.stdout for token in expected): raise ValueError("Profile output incomplete")
-    return {"dsh":VERSION,"validated":True,"patch":str(patch),"api_key_available":bool(env.get("DEEPSEEK_API_KEY"))}
+    return {"dsh":VERSION,"validated":True,"patch":str(patch),"auth":auth_mode(),"api_key_available":bool(env.get("DEEPSEEK_API_KEY"))}
 
 def invoke(home,j,run,msg=None,sid=None):
     cmd,env=runtime(home)
-    if not env.get("DEEPSEEK_API_KEY"):
+    mode=auth_mode() if not msg else json.loads((run/"meta.json").read_text(encoding="utf8")).get("auth","environment")
+    if mode=="environment" and not env.get("DEEPSEEK_API_KEY"):
         raise ValueError("Native headless needs DEEPSEEK_API_KEY on this machine. No request sent.")
     if not msg:
+        patch=config(j.get("foundry"))
         run.mkdir()
         for name in ("requests","responses"): (run/name).mkdir()
         (run/"STEER.md").write_text("# Supervisor\n",encoding="utf8")
-        (run/"meta.json").write_text(json.dumps({"harness":"dsh","cwd":j["cwd"]}),encoding="utf8")
-        (run/"native.patch.yml").write_text(config(j.get("foundry")),encoding="utf8")
+        (run/"meta.json").write_text(json.dumps({"harness":"dsh","cwd":j["cwd"],"auth":mode}),encoding="utf8")
+        (run/"native.patch.yml").write_text(patch,encoding="utf8")
     cmd+=["--profile","headless","--patch",str(run/"native.patch.yml"),
-          "--json","--permission-mode","workspace-write","--add-dir",str(run)]
+          "--json","--permission-mode","workspace-write"]
+    if not run.resolve().is_relative_to(Path(j["cwd"]).resolve()):
+        cmd+=["--add-dir",str(run)]
     if msg:
         if not sid: raise ValueError("No saved session")
         cmd+=["--session-id",sid]

@@ -220,9 +220,25 @@ print(json.dumps({'type':'final','sessionId':'stable','reason':{'kind':'complete
         self.assertEqual(self.go("next",a[1])["action"],"run_checks")
 
     def test_no_key_no_run(self):
-        with patch.object(native,"runtime",return_value=([],{})):
+        with patch.dict(os.environ,DIRECTOR_DSH_AUTH="environment"), patch.object(native,"runtime",return_value=([],{})):
             with self.assertRaises(ValueError): native.invoke(self.root,{},self.run)
             self.assertFalse(self.run.exists())
+
+    def test_account_auth_is_explicit_and_never_embeds_credentials(self):
+        with patch.dict(os.environ,DIRECTOR_DSH_AUTH="account"), patch.object(Path,"home",return_value=self.root):
+            with self.assertRaises(ValueError):native.config()
+            path=self.root/".dsh"/".credentials.yaml"
+            path.parent.mkdir()
+            path.write_text("credential-sentinel")
+            data=native.config()
+            self.assertNotIn("credential-sentinel",data)
+            self.assertIn(json.dumps(str(path)),data)
+            self.assertIn("provider: deepseek-account",data)
+            self.assertIn("- id: authorization\n  disabled: false",data)
+        with patch.dict(os.environ,DIRECTOR_DSH_AUTH="unknown"):
+            with self.assertRaises(ValueError):native.config()
+        with patch.dict(os.environ,DIRECTOR_DSH_AUTH="environment"):
+            self.assertNotIn(".credentials.yaml",native.config())
 
     def test_stdio(self):
         messages=[dict(id=1,method="initialize",params={"protocolVersion":"2025-06-18"}),

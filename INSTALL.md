@@ -1,5 +1,14 @@
 # Studio installation
 
+For a new installation, clone the private repository and run setup from its root.
+
+```powershell
+gh repo clone laurentium-cultural-industries/deepseek-director
+cd deepseek-director
+```
+
+Keep the working installation separate from the media or site being edited. Set `DIRECTOR_WORKSPACE` to that project’s Git working directory before launching the editor. An existing deployed installation keeps its local state. Never replace an active workstation with a fresh clone.
+
 **15 December 2026.** Skip installation on the existing render desktop. To check it, open PowerShell in `D:\LCI-Render\DeepSeek-Director`, run `python -B studio.py doctor` and `python -B connections.py`. The workstation has its own isolated .runtime, .creative and .state directories. Never unpack an archive over a running session.
 
 ## A second Windows x64 workstation
@@ -39,7 +48,7 @@ python -B -m unittest discover
 node test-web.cjs
 ```
 
-4. Run `node full/prepare.mjs --install`, then `node full/build.mjs` and `node full/browser.mjs`. Open `Open-Director.cmd` for the complete editor. See [EVE.md](EVE.md) for the server and the SDK test. For a separate compatible plugin client load `.state/director-plugin` or merge `.state/director.mcp.json` for MCP alone. Review absolute paths and avoid duplicate server names. Credentials belong in the host's secret store. The native model path requires `DEEPSEEK_API_KEY` in the launching process. None of the checks above require a paid model.
+4. Run `node full/prepare.mjs --install`, then `node full/build.mjs` and `node full/browser.mjs`. Open `Open-Director.cmd` for the complete editor. See [EVE.md](EVE.md) for the server and the SDK test. For a separate compatible plugin client load `.state/director-plugin` or merge `.state/director.mcp.json` for MCP alone. Review absolute paths and avoid duplicate server names. See [native authentication](GUIDE.md#native-authentication) to choose a dsh account or API key. None of the checks above require a paid model.
 
 ## Portability and undo
 

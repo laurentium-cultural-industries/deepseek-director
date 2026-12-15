@@ -68,7 +68,18 @@ python -B director.py next orbit-01
 
 Read the returned brief and the Eve assembly. Include the exact reference and non-goals with `--context FILE.md` at initialization. The cue contributes timing and skill choice. The job's `--eve` selects the production template independently. A cue's preview template can differ. For exact template continuity choose the same template for both. Use `node eve.mjs import JOB PATH_TO_HARNESS_PROJECT.json` in place of assemble for an exported Harness project. An existing assembly is preserved.
 
-**Execution boundary.** Native execution needs `DEEPSEEK_API_KEY` through the local process's secret environment. It was absent at installation. Leave credentials out of briefs, source, MCP JSON and messages. With a funded real task and credentials, launch once. The native process runs in the foreground. Use a second terminal for status and steering.
+### Native authentication
+
+By default the native worker uses `DEEPSEEK_API_KEY` from the launching process. To use a signed-in DeepSeek Harness desktop account for a new dsh job, run the following in the same PowerShell terminal before starting it.
+
+```powershell
+$env:DIRECTOR_DSH_AUTH='account'
+python -B director.py doctor --native
+```
+
+The account mode directs the pinned dsh credential provider to its standard user store and uses the `deepseek-account` model route. The adapter passes a file path. It never reads or copies the saved credential. Account access depends on the models and usage available on that sign-in. The doctor checks profile composition. Only a real request exercises model access. The mode is recorded at launch and reused for the same session. For future jobs restore the default with `$env:DIRECTOR_DSH_AUTH='environment'`. The separate Eve AI SDK process still requires an API key. See the [headless guidance](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/bundle/headless/README.md) and [account adapter](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.2/packages/llm/llm-deepseek-account) inspected 15 December 2026.
+
+Leave credentials out of briefs, source, MCP JSON and messages. With a funded real task and credentials, launch once. The native process runs in the foreground. Use a second terminal for status and steering.
 
 ```powershell
 python -B director.py start orbit-01

@@ -1,8 +1,20 @@
 # DeepSeek Director 3
 
-**[Open the full Eve workbench](EVE.md)** · Run `Open-Director.cmd` on the render workstation. For a DeepSeek-backed Eve session use `Start-Eve.cmd` in a terminal with the provider key. The portable edition is **Director-Eve.html** in the release archive.
+Move one idea from an interactive site into a frame-accurate film. Pick a design system, select a skill, brief a DeepSeek team and review the actual output.
 
-**[Start with the user guide](GUIDE.md)** · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skill packs](PACKS.md) · [Workbench](ui/README.md) · [Renderers](ENGINES.md) · [Learning](LEARNING.md)
+**[Download the private release](https://github.com/laurentium-cultural-industries/deepseek-director/releases/latest)** · [Eve editor](EVE.md) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Creative tools](MCP.md) · [Skills](PACKS.md) · [Rendering](ENGINES.md) · [Learning](LEARNING.md)
+
+## Quick start
+
+| What you want | Start here |
+|---|---|
+| Explore the interface | Download **Director-Eve.html** from Releases and open it in a browser. Select a template, open **Designs**, switch systems, and select **Motion preview**. |
+| Run the installed editor | Double-click `Open-Director.cmd` in the existing Windows installation. Select **Prepare DeepSeek** for a reviewable brief. |
+| Use a desktop dsh sign-in | In the launch terminal set `$env:DIRECTOR_DSH_AUTH='account'` before starting a new native job. See [authentication](GUIDE.md#native-authentication). |
+| Run a separate Eve agent | Start `Start-Eve.cmd` with the DeepSeek API key supplied by the terminal. Eve sessions and dsh teams have separate authentication. |
+| Develop Director | Clone this repository, run `python -B -m unittest discover` at its root and follow [INSTALL.md](INSTALL.md) for the workstation dependencies. |
+
+This repository is the source of record. Its first four commits preserve the Director subtree from [Motion Foundry](https://github.com/laurentium-cultural-industries/motion-foundry/tree/fa52995cde70150487aab289f798a0e5cd134b29/ops/deepseek-director). The native supervisor and portable editor run independently of the Foundry repository. Foundry remains an optional source of production references and the home of the Linux `mdl` wrapper. Rebuilding the full editor uses the separate private Verstak checkout.
 
 ## Supervisor reference
 
@@ -26,7 +38,7 @@ python -B library_index.py koi --sheet examples\koi-review.jpg
 
 - **Axis phone review** starts with real measurements from the public portfolio. The source worktree was on a different revision from the Vercel deployment. Match the target before editing. Use a fresh job in the intended worktree if necessary.
 - **Demo-04 review** asks for a readable HUD, an exact end-card hold measurement and two independent renders. The supplied board contains the first render only. Treat repeatability as open. If the original job is still tracked in mdl, attach it there instead of starting the desktop draft.
-- No model job runs on init, attach, doctor, next, inspect, search or board creation. Native model execution needs `DEEPSEEK_API_KEY` in that process's environment. It was absent on the desktop during validation. Never paste a key into a brief, report, command argument or source file.
+- No model job runs on init, attach, doctor, next, inspect, search or board creation. Native execution uses the `DEEPSEEK_API_KEY` environment variable by default. Desktop account access is opt-in. Never paste a key into a brief, report, command argument or source file.
 - For another Windows x64 machine install Python 3.10+, Git, npm, Edge, FFmpeg and ffprobe. Run `setup.cmd` for pinned local Node, dsh and Playwright. Install Pillow for film and sheet generation with `python -m pip install Pillow==12.3.0` in the Python environment you use. Use the same interpreter for doctor and jobs. The render desktop already had Pillow, FFmpeg, Edge and Playwright from Verstak. The setup command is for fresh installations.
 - The Linux mdl controller needs Python 3.10+, Git and the existing box installation. No extra Python packages for supervision. Run `python3 -B director.py doctor`. Set `LCI_FOUNDRY` to the actual Motion Foundry root if auto-discovery misses it. `DIRECTOR_STATE` sets a private durable state directory outside the target worktree. Keep it stable between invocations. `LCI_MDL` and `LCI_RUNS` may point the adapter at another matching wrapper installation. The backed-up shell script itself uses absolute paths.
 
