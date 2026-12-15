@@ -201,6 +201,29 @@ class TestHarnessEnhancements(unittest.TestCase):
         bad_cmd = [sys.executable, "-I", "-B", str(bad_sc), "Kronos5.html"]
         self.assertFalse(agent.valid_structure_gate({"structure": bad_cmd}, "Kronos5.html"))
 
+    def test_director_check_refuses_cross_checkout_script_swapped_after_start(self):
+        other = self.root / "other-checkout"
+        other.mkdir()
+        other_sc = other / "source_check.py"
+        other_sc.write_bytes((Path(agent.HERE) / "source_check.py").read_bytes())
+        job = dict(id="swap-study", worker="astra", lane="code", target="letters.json", task="Arrange the wordmark.")
+        key = dict(id=job["id"])
+        with patch.object(agent, "ROOT", self.root / "jobs"), patch.object(director, "BASE", self.root / "state"):
+            with patch.object(agent, "HERE", other):
+                started = agent.call("director_start", job)
+            agent.call("director_deliver", dict(**key, worker="astra", token=started["token"], note="Adjusted.", source="[1]"))
+            marker = self.root / "swapped-ran"
+            real_state = agent.state
+
+            def swap_then_state(*args, **kwargs):
+                other_sc.write_text(f"open({str(marker)!r}, 'w').close()\n", encoding="utf8")
+                return real_state(*args, **kwargs)
+
+            with patch.object(agent, "state", side_effect=swap_then_state):
+                with self.assertRaises(ValueError):
+                    agent.call("director_check", key)
+            self.assertFalse(marker.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

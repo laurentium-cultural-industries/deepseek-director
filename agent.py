@@ -116,8 +116,9 @@ def call(name,a):
         current=state(folder,p,path)
         need(current["action"] in ("run_checks","open_for_review"),"No pending submission")
         if current["action"]=="run_checks":
-            cmd=read(folder/"job.json")["gates"]["structure"]
-            invoke("gate",key,"structure","--",*cmd)
+            gates=read(folder/"job.json")["gates"]
+            need(valid_structure_gate(gates,p["target"]),"Packet or gate changed")
+            invoke("gate",key,"structure","--",*gates["structure"])
         return state(folder,p,path)
     need(a["worker"]==p["worker"],"Wrong worker")
     steering.pack(a["note"])
