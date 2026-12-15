@@ -1,0 +1,44 @@
+{
+  "as_of": "2026-12-15",
+  "projects": {
+    "verstak-studio": {
+      "alias": "https://verstak-studio-teal.vercel.app/",
+      "snapshot": "https://verstak-studio-5qpp71jds-laurentium.vercel.app/",
+      "revision": "6ac730079558d3fe45bdfec5e2719124d7f9f113"
+    },
+    "verstak-morphic": {
+      "alias": "https://verstak-morphic.vercel.app/"
+    },
+    "eve-workbench": {
+      "alias": "https://eve-workbench-pi.vercel.app/"
+    },
+    "verstak-assembly-studio": {
+      "alias": "https://verstak-assembly-studio.vercel.app/",
+      "snapshot": "https://verstak-assembly-studio-6ngf1tphd-laurentium.vercel.app/"
+    },
+    "laurentium-depth-lab": {
+      "alias": "https://laurentium-depth-lab.vercel.app/",
+      "snapshot": "https://laurentium-depth-o73zp1xlr-01-3510.vercel.app/",
+      "revision": "4279057a61b60a48f6e9037bad1d80eeb915e140"
+    },
+    "astryx-carbon": {
+      "alias": "https://astryx-carbon.vercel.app/",
+      "snapshot": "https://astryx-carbon-7qrmle77x-01-3510.vercel.app/"
+    },
+    "verstak-demo": {
+      "alias": "https://verstak-demo.vercel.app/"
+    },
+    "style-the-city": {
+      "alias": "https://style-everything.vercel.app/"
+    },
+    "verstak-live-workshop": {
+      "alias": "https://verstak-live-workshop.vercel.app/"
+    },
+    "style-apple-glass": {
+      "alias": "https://style-apple-glass.vercel.app/"
+    },
+    "style-shelf": {
+      "alias": "https://style-shelf.vercel.app/"
+    }
+  }
+}

@@ -1,0 +1,278 @@
+"""DeepSeek Director. One new brief or one existing session, through to a signed review."""
+import argparse, json, os, re, shlex, shutil, subprocess, sys, time
+from pathlib import Path
+import native
+from direction import HERE, LANES, PROJECTS, brief, foundry
+from library_index import search
+from receipts import boundary, digest, gate, need, norm, read, sign, stamp, write
+from telemetry import summary
+
+BASE = Path(os.getenv("DIRECTOR_STATE",HERE/".state")).resolve()
+MDL = Path(os.getenv("LCI_MDL","/workspace/model-delegate/bin/mdl")).resolve()
+RUNS = Path(os.getenv("LCI_RUNS","/workspace/model-delegate/runs")).resolve()
+
+def ident(key):
+    need(re.fullmatch("[A-Za-z0-9][A-Za-z0-9._-]{0,79}",key),"Unsafe or empty job / gate ID")
+    return key
+
+def emit(x):
+    print(json.dumps(x,ensure_ascii=True,indent=2))
+
+def mdl(*args):
+    need(MDL.is_file(),"Run on the mdl host or select native for a new job")
+    subprocess.run([str(MDL),*map(str,args)],check=True)
+
+def run_dir(folder,j):
+    return RUNS/j["id"] if j["engine"]=="mdl" else folder/"native"
+
+def init(a,folder):
+    need(not folder.exists(),"ID already prepared. Use status, steer or resume.")
+    root=foundry(a.foundry)
+    target=a.url or (PROJECTS[a.project]["alias"] if a.project else None)
+    preset=LANES[a.lane][0]
+    if preset=="web":
+        need(target,"Supply --project or --url for the actual page")
+        norm(target)
+    gates={}
+    for v in a.require:
+        name,_,cmd=v.partition("=")
+        ident(name)
+        need(name not in gates,"Duplicate gate")
+        argv=json.loads(cmd) if cmd.lstrip().startswith("[") else shlex.split(cmd)
+        need(isinstance(argv,list) and argv and all(isinstance(x,str) and x.strip() for x in argv),
+             'Use NAME=["tool","argument"]')
+        gates[name]=argv
+    cuts=({"web":[],"diff":[],"one-turn":["wide","tall","square"],"free":["free"]}).get(preset,["wide"])
+    need(not a.repeat or bool(cuts),"--repeat is for films")
+    need(not a.selfmod or (a.lane=="improve" and a.engine=="mdl"),"Self-edit only in a dedicated mdl improve job")
+    attached=a.command=="attach"
+    engine="mdl" if attached else a.engine
+    existing=RUNS/a.job
+    if attached:
+        meta=read(existing/"meta.json")
+        need(meta.get("harness")=="dsh","Only attach a dsh run")
+        cwd=Path(meta["cwd"]).resolve(strict=True)
+    else:
+        need(not existing.exists(),"Job exists. Use attach.")
+        cwd=Path(a.cwd).resolve(strict=True)
+    need(cwd.is_dir(),"--cwd must be a directory")
+    context=a.context.read_text(encoding="utf-8-sig") if a.context else ""
+    j=dict(id=a.job,created=stamp(),lane=a.lane,preset=preset,engine=engine,cwd=str(cwd),attached=attached,
+           task=a.task,cause=a.cause,context=context,url=target,cuts=cuts,gates=gates,selfmod=a.selfmod,
+           repeat=a.repeat or preset=="demo04",foundry=str(root) if root else None,
+           matches=search(root,a.find or a.task,6) if root and (a.find or cuts) else [])
+    text=brief(j)
+    if root and engine=="mdl":
+        text+=f"\nOn-demand catalogue lookup — python3 -B {shlex.quote(str(HERE/'library_index.py'))} --root {shlex.quote(str(root))} QUERY\n"
+    if attached: text="# Supervisor supplement only. Existing prompt unchanged.\n\n"+text
+    folder.mkdir(parents=True)
+    (folder/"brief.md").write_bytes(text.encode())
+    j["brief_hash"]=digest(folder/"brief.md")
+    write(folder/"job.json",j)
+    return dict(job=a.job,brief=str(folder/"brief.md"),engine=engine,attached=attached,
+                matches=[x["id"] for x in j["matches"]],gates=gates)
+
+def cmd_start(folder,j,run):
+    need(not j["attached"] and not run.exists(),"Existing job. Use steer or resume.")
+    need(digest(folder/"brief.md")==j["brief_hash"],"Brief changed since preparation")
+    if j["engine"]=="native":
+        return native.invoke(BASE/"native-home",j,run)
+    patch=MDL.parent.parent/"config"
+    need((patch/"dsh-team.patch.yml").exists() and (patch/"dsh-max.patch.yml").exists(),
+         "Missing mdl team or max patch")
+    args=["start","dsh",j["id"],"--cwd",j["cwd"],"--brief",folder/"brief.md","--model",
+          "deepseek-flash","--team","--effort","max"]
+    if j["selfmod"]: args.append("--selfmod")
+    mdl(*args)
+    return 0
+
+def answer(folder,j,run,n,src):
+    need(n.isascii() and n.isdigit() and int(n)>0,"Use a positive request number")
+    req=read(run/"requests"/(n+".json"))
+    dst=run/"responses"/(n+".json")
+    payload=read(src)
+    need(isinstance(payload,dict) and payload and not dst.exists(),"Response exists or invalid response object")
+    if req.get("kind")=="approval":
+        need(payload.get("answer") in ("yes","no"),"An approval response requires yes or no")
+    lock=folder/("answer-"+n+".lock")
+    with lock.open("x"): pass
+    try:
+        need(not dst.exists(),"Request already answered")
+        if j["engine"]=="mdl": mdl("answer",j["id"],n,src.resolve())
+        else:
+            tmp=lock.with_suffix(".tmp")
+            write(tmp,payload)
+            os.replace(tmp,dst)
+    finally: lock.unlink(missing_ok=True)
+
+def guide(folder,j,run,action,msg,hard=False):
+    s=summary(run)
+    if action=="resume" or hard:
+        need(s["session"] and "Session identity changed." not in s["reasons"],"No consistent session. Inspect metadata.")
+    if action=="resume":
+        need(s["state"] not in ("running","queued"),"Job live. Use steer, or reconcile a stale PID first.")
+    else: need(s["state"]=="running","Job inactive. Use resume.")
+    if j["engine"]=="mdl":
+        mdl(action,*(["--hard"] if hard else []),j["id"],msg)
+    elif action=="resume": return native.invoke(BASE/"native-home",j,run,msg,s["session"])
+    else:
+        need(not hard,"Native job runs in foreground. Interrupt that process and resume by ID.")
+        with (run/"STEER.md").open("a",encoding="utf8") as f:
+            f.write(f"\n- {stamp()} {msg}\n")
+    return 0
+
+def dispatch(folder,j,run):
+    """One screen for a supervising bot. Inspection only. Never spend, approve or launch."""
+    job=j["id"]
+    if not run.exists():
+        return {"action":"read_brief","path":str(folder/"brief.md"),"launch":"start "+job}
+    s=summary(run)
+    choice={"job":job,"state":s["state"],"cycle":s["cycles"],"usage":s["usage"],"recent":s["recent_tools"]}
+    if s["pending"]:
+        return dict(choice,action="relay",ids=s["pending"],path=str(run/"requests"),
+                    instruction="Resolve each ID once. Reuse an existing connector receipt before retrying.")
+    if s["state"] in ("running","queued"):
+        if s["repeats"]>=3 or s["usage"]["steps"]>=10 and not s["tool_counts"]:
+            return dict(choice,action="inspect_progress",instruction="Compare diff and render frame counter before steering.")
+        return dict(choice,action="wait",instruction="Keep the existing watcher armed. Check render progress before intervening.")
+    if not s["eligible"]:
+        return dict(choice,action="investigate",reasons=s["reasons"],can_resume=bool(s["session"]))
+    docs=sorted((folder/"reviews").glob("*.json"))
+    last=read(docs[-1]) if docs else {}
+    if last.get("decision")=="revise" and last.get("cycle")==s["cycles"]:
+        return dict(choice,action="repair",instruction=last["note"],route="resume "+job)
+    current=boundary(j,run)
+    if last.get("scope")==current:
+        return dict(choice,action="review_recorded",receipt=str(docs[-1]),
+                    instruction="Historical acceptance. Recheck the artifact before external use.")
+    outstanding=[]
+    for name,argv in j["gates"].items():
+        dirs=sorted((folder/"checks"/name).glob("*"))
+        if dirs and (dirs[-1]/"receipt.json").is_file():
+            receipt=read(dirs[-1]/"receipt.json")
+            if (receipt["scope"]==current and receipt["stable"] and receipt["code"]==0
+                and receipt["sha256"]==digest(dirs[-1]/"output.log")): continue
+        outstanding.append(["gate",job,name,"--",*argv])
+    return dict(choice,action="run_checks" if outstanding else "open_for_review",
+                commands=outstanding,preset=j["preset"],target=j.get("url") or j["cuts"],
+                report=str(run/"result.md"),instruction="Open the real output before accepting.")
+
+def parser():
+    app=argparse.ArgumentParser(description=__doc__)
+    sub=app.add_subparsers(dest="command",required=True)
+    sub.add_parser("projects")
+    doctor=sub.add_parser("doctor")
+    doctor.add_argument("--native",action="store_true")
+    doctor.add_argument("--foundry")
+    sub.add_parser("inspect").add_argument("run",type=Path)
+    w=sub.add_parser("watch")
+    w.add_argument("jobs",nargs="+",type=ident)
+    w.add_argument("--stall",type=int,default=5)
+    for verb in ("init","attach","start","status","next","steer","resume","stop","answer","diff","gate","review","lesson"):
+        p=sub.add_parser(verb)
+        p.add_argument("job",type=ident)
+        if verb in ("init","attach"):
+            if verb=="init": p.add_argument("--cwd",required=True)
+            p.add_argument("--engine",choices=["mdl","native"],default="mdl")
+            p.add_argument("--lane",choices=LANES,required=True)
+            p.add_argument("--task",required=True)
+            p.add_argument("--context",type=Path)
+            p.add_argument("--cause",default="")
+            p.add_argument("--find")
+            p.add_argument("--foundry")
+            g=p.add_mutually_exclusive_group()
+            g.add_argument("--project",choices=PROJECTS)
+            g.add_argument("--url")
+            p.add_argument("--require",action="append",required=True,help='name=["program","arg"]')
+            p.add_argument("--repeat",action="store_true")
+            p.add_argument("--selfmod",action="store_true")
+        if verb in ("steer","resume"):
+            p.add_argument("message")
+            if verb=="steer": p.add_argument("--hard",action="store_true")
+        if verb=="answer":
+            p.add_argument("number")
+            p.add_argument("file",type=Path)
+        if verb=="gate":
+            p.add_argument("name",type=ident)
+            p.add_argument("argv",nargs=argparse.REMAINDER)
+        if verb=="review":
+            p.add_argument("decision",choices=["revise","accept"])
+            p.add_argument("--reviewer",required=True)
+            p.add_argument("--note",required=True)
+            p.add_argument("--opened",action="store_true")
+            p.add_argument("--web",type=Path)
+            p.add_argument("--film",type=Path,nargs=2,action="append",metavar=("REPORT","MOVIE"))
+        if verb=="lesson":
+            for k in ("cause","fix","rule","counterexample"): p.add_argument("--"+k,required=True)
+    return app
+
+def main(argv=None):
+    a=parser().parse_args(argv)
+    c=a.command
+    if c=="projects": return emit(PROJECTS)
+    if c=="doctor":
+        root=foundry(a.foundry)
+        info={"state":str(BASE),"mdl":MDL.is_file(),"foundry":str(root) if root else None,
+              "tools":{x:bool(shutil.which(x)) for x in ("node","git","ffmpeg","ffprobe")}}
+        if a.native: info["native"]=native.validate(BASE,root)
+        return emit(info)
+    if c=="inspect": return emit(summary(a.run))
+    if c=="watch":
+        need(a.stall>0,"Positive stall interval required")
+        for key in a.jobs:
+            need(read(BASE/key/"job.json")["engine"]=="mdl","Use status for native jobs")
+        return mdl("watch","--stall",a.stall,*a.jobs)
+    folder=BASE/a.job
+    if c in ("init","attach"): return emit(init(a,folder))
+    j=read(folder/"job.json")
+    need(a.job==j["id"],"Job identity mismatch")
+    run=run_dir(folder,j)
+    if c=="start":
+        lock=folder/"start.lock"
+        with lock.open("x"): pass
+        try: return cmd_start(folder,j,run)
+        finally: lock.unlink(missing_ok=True)
+    if c=="next": return emit(dispatch(folder,j,run))
+    if c=="status":
+        if not run.exists(): return emit({"state":"prepared","brief":str(folder/"brief.md")})
+        s=summary(run)
+        reviews=sorted((folder/"reviews").glob("*.json"))
+        if reviews:
+            latest=read(reviews[-1])
+            s["last_historical_decision"]=latest["decision"]
+            s["review_file"]=str(reviews[-1])
+        return emit(s)
+    need(run.is_dir(),"Job has not started")
+    if c in ("stop","diff"):
+        need(j["engine"]=="mdl","Use foreground process controls or Git for native")
+        return mdl(c,a.job)
+    if c=="answer": return answer(folder,j,run,a.number,a.file)
+    if c in ("steer","resume"):
+        need(a.message.strip(),"Empty steer")
+        return guide(folder,j,run,c,a.message,getattr(a,"hard",False))
+    if c=="gate":
+        args=a.argv[1:] if a.argv[:1]==["--"] else a.argv
+        return emit(gate(folder,j,run,a.name,args))
+    if c=="review":
+        items=([(a.web,None)] if a.web else [])+(a.film or [])
+        return emit(sign(folder,j,run,a.reviewer,a.note,items,a.opened,a.decision=="revise"))
+    if c=="lesson":
+        rows=[(p,read(p)) for p in sorted((folder/"reviews").glob("*.json"))]
+        need(rows and rows[-1][1]["decision"]=="accept","Record acceptance after repair first")
+        rejects=[(p,x) for p,x in rows if x["decision"]=="revise"]
+        need(rejects,"Need a revision and subsequent acceptance")
+        need(rows[-1][1]["scope"]==boundary(j,run),"Stale acceptance")
+        now=stamp()
+        lesson=dict(id=f"director-{a.job}-{time.time_ns()}",date=now[:10],project=j["lane"],
+            symptom=rejects[-1][1]["note"],cause=a.cause,fix=a.fix,rule=a.rule,
+            evidence=[digest(rejects[-1][0]),digest(rows[-1][0])],confidence="candidate",
+            counterexample=a.counterexample)
+        path=folder/(lesson["id"]+".json")
+        write(path,lesson)
+        return emit({"candidate":str(path),"applied":False})
+
+if __name__=="__main__":
+    try: sys.exit(main())
+    except (ValueError,OSError,KeyError,TypeError,subprocess.SubprocessError) as err:
+        print(f"Director stopped: {err}",file=sys.stderr)
+        sys.exit(2)
