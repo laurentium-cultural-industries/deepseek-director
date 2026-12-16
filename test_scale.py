@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import learn
+import outcomes
 from receipts import digest, read, write
 from relevance import select
 
@@ -140,6 +141,65 @@ class IndexedRecall(unittest.TestCase):
         approval=new/"change-00000001.json"
         approval.write_text(json.dumps(dict(read(approval),manifest=digest(path))))
         self.assertEqual(self.query()[0]["id"],key)
+
+
+class DerivedStates(unittest.TestCase):
+    """Lesson-state derivation stays pure in memory and linear in the vault."""
+
+    def test_report_states_on_synthetic_vault_stay_linear(self):
+        # The shared fixture rules differ only by a number, which relevance._terms drops,
+        # so same-lane rules in the fixture overlap: older ones derive as superseded.
+        for n in (16, 48):
+            with tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp)
+                fixture(root,n)
+                rows,counts=measured(lambda:outcomes.report(root,limit=32))
+                self.assertEqual(rows["total"],n)
+                self.assertEqual(rows["skipped_records"],0)
+                by_id={r["id"]:r for r in rows["lessons"]}
+                self.assertEqual(len(by_id),min(n,32))
+                self.assertEqual(len({r["id"] for r in rows["lessons"]}),min(n,32))
+                for row in rows["lessons"]:
+                    self.assertIn(row["state"],("active","superseded"))
+                    if row["state"]=="superseded":
+                        self.assertRegex(row["superseded_by"],r"^lesson-[0-9a-f]{20}$")
+                        if n<=32:
+                            self.assertEqual(by_id[row["superseded_by"]]["lane"],row["lane"])
+                    else:
+                        self.assertNotIn("superseded_by",row)
+                # One pass over the vault: three change reads, two manifest reads and one
+                # skill read per lesson; state derivation adds no file reads.
+                self.assertEqual(counts["change-00000001.json"],3*n)
+                self.assertEqual(counts["manifest.json"],2*n)
+                self.assertEqual(counts["SKILL.md"],n)
+                self.assertNotIn("index.json",counts)
+
+    def test_states_pure_in_memory_and_bounded_chain(self):
+        self.root=Path("/nonexistent-vault")
+        n=1000
+        active={}
+        for i in range(n):
+            key=f"lesson-{i:020x}"
+            active[key]=dict(id=key,lane="code",rule=f"Check the widget item {i}",
+                             supersedes=f"lesson-{i-1:020x}" if i else None,
+                             key=f"2026-01-01T00:00:00.{i:06d}+00:00")
+        original=Path.open
+        def no_reads(*args,**kwargs):
+            raise AssertionError("state derivation must not read files")
+        start=perf_counter()
+        with patch.object(Path,"open",no_reads):
+            states=outcomes._states(self.root,active)
+        self.assertLess(perf_counter()-start,2.0)
+        self.assertEqual(len(states),n)
+        self.assertEqual(states[f"lesson-{0:020x}"],("superseded",f"lesson-{1:020x}"))
+        self.assertEqual(states[f"lesson-{n-1:020x}"],("active",None))
+        # A hand-edited cycle is reported deterministically instead of recursing forever.
+        loop={f"lesson-{i:020x}":dict(id=f"lesson-{i:020x}",lane="code",rule=f"Rule {i}",
+              supersedes=f"lesson-{(i+1)%2:020x}",key=f"2026-01-0{i+1}T00:00:00+00:00")
+              for i in range(2)}
+        self.assertEqual(outcomes._states(self.root,loop),
+                         {f"lesson-{0:020x}":("superseded",f"lesson-{1:020x}"),
+                          f"lesson-{1:020x}":("superseded",f"lesson-{0:020x}")})
 
 
 if __name__=="__main__":

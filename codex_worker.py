@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import director
 import focus
@@ -32,8 +32,13 @@ def executable():
     return [str(path)]
 
 
-def outside_focus(path, folder):
-    """Fingerprint HEAD, staged changes and other dirty/untracked project files."""
+def outside_focus(path, folder) -> str:
+    """Hex SHA-256 fingerprint of HEAD, staged changes and other dirty/untracked project files.
+
+    Returns the full 64-character hex string (``hashlib.sha256(...).hexdigest()``), the same
+    text form every other receipt digest in Director uses (``receipts.digest``); callers compare
+    fingerprints for equality, so the type is fixed as ``str`` and never bytes.
+    """
     def git(*args):
         return subprocess.check_output(["git", "-C", str(path.parent), *args], stderr=subprocess.PIPE)
 
@@ -54,7 +59,7 @@ def outside_focus(path, folder):
         else:
             need(not other.exists(), "Resolve dirty submodules before starting")
             h.update(b"missing")
-    return h.digest()
+    return h.hexdigest()
 
 
 def events(stream, session_file, identity, prior, receipt):
@@ -103,6 +108,19 @@ def events(stream, session_file, identity, prior, receipt):
             raise ValueError("Unknown Codex event")
     need(state == "completed" and report, "Missing completed Codex turn or report")
     return steering.pack(report).decode()
+
+
+def _drop_lock(lock, token=None):
+    """Unlink a lock only while it is still our own: a fresh empty steer.lock we touched, or a
+    start.lock still carrying our token. Never removes a claim another process has taken over."""
+    try:
+        if token is None:
+            if lock.stat().st_size == 0: lock.unlink(missing_ok=True)
+            return
+        if json.loads(lock.read_text(encoding="utf8")).get("token") == token:
+            lock.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        pass
 
 
 def invoke(argv, cwd, prompt, session, identity, prior, receipt):
@@ -175,7 +193,8 @@ def run(job, model=None):
             report = invoke(argv, j["cwd"], prompt, session, identity, prior, receipt)
             # Keep stop/resume and steering from racing the final eligibility check.
             start_lock, steer_lock = folder / "start.lock", folder / "steer.lock"
-            write(start_lock, dict(pid=os.getpid(), action="deliver", at=stamp()))
+            lock_owner = dict(pid=os.getpid(), action="deliver", at=stamp(), token=uuid4().hex)
+            write(start_lock, lock_owner)
             try:
                 steer_lock.touch(exist_ok=False)
                 try:
@@ -186,9 +205,9 @@ def run(job, model=None):
                     receipt.update(delivered=True, target_sha256=result["target_sha256"])
                     return result
                 finally:
-                    steer_lock.unlink(missing_ok=True)
+                    _drop_lock(steer_lock)
             finally:
-                start_lock.unlink(missing_ok=True)
+                _drop_lock(start_lock, lock_owner["token"])
         finally:
             receipt["elapsed_ms"] = int((time.monotonic() - started) * 1000)
             tmp = turn.with_suffix(".tmp")

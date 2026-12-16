@@ -43,6 +43,8 @@ def extra_patch(include_director=False):
     if (rust/"fframes-video/SKILL.md").is_file(): roots.append(str(rust))
     ffmpeg_root=CREATIVE/"ffmpeg/skills"
     if (ffmpeg_root/"ffmpeg-skill/SKILL.md").is_file(): roots.append(str(ffmpeg_root))
+    hyperframes_root=CREATIVE/"hyperframes/skills"
+    if (hyperframes_root/"reverse-any-video/SKILL.md").is_file(): roots.append(str(hyperframes_root))
     if include_director:
         # Overlay for an existing mdl profile. Preserve existing skill roots and Open* servers.
         return "- insert: "+json.dumps(rows)+"\n"

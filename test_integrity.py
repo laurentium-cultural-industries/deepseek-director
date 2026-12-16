@@ -5,9 +5,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import learn
+import outcomes
 import test_director
 import test_learn
-from receipts import read, require_repair
+from receipts import digest, read, require_repair
 
 
 class ReviewIntegrity(unittest.TestCase):
@@ -117,6 +118,79 @@ class RecallIntegrity(unittest.TestCase):
             for event in [*test_director.RESUME, test_director.FINAL, test_director.EXIT]:
                 print(json.dumps(event).replace('"lead"', '"holdout"'), file=log)
         self.assertFalse(self.recall())
+
+
+class SupersessionIntegrity(unittest.TestCase):
+    """Supersession is provenance only: it never weakens recall or integrity checks."""
+
+    def setUp(self):
+        self.sup = test_learn.SupersessionTests("test_derived_supersession_without_flag")
+        self.addCleanup(self.sup.doCleanups)
+        self.sup.setUp()
+        self.base = self.sup.base
+        self.first = self.sup.first
+        self.superse = None
+
+    def report(self):
+        return {r["id"]: r for r in outcomes.report(self.base)["lessons"]}
+
+    def approve_superseding(self, rule="Retain selector focus."):
+        self.superse, _, _ = self.sup.lesson(rule, supersedes=self.first)
+        return self.superse
+
+    def test_superseded_lesson_still_obeys_recall_integrity(self):
+        self.approve_superseding()
+        rows = self.report()
+        self.assertEqual((rows[self.first]["state"], rows[self.first]["superseded_by"]),
+                         ("superseded", self.superse))
+        self.assertEqual(rows[self.superse]["state"], "active")
+        # Both rules recall; supersession is a report hint, not a recall filter.
+        self.assertTrue(learn.recall("selector focus", "code"))
+        # Tamper with the superseded lesson's SKILL.md: it stops recalling at once
+        # (drops out of recall) and its report row is quarantined, not superseded.
+        skill = self.base / ".learning" / self.first / "SKILL.md"
+        original = skill.read_bytes()
+        skill.write_text("tamper")
+        recalled = [row["id"] for row in learn.recall("selector focus", "code")]
+        self.assertNotIn(self.first, recalled)
+        self.assertIn(self.superse, recalled)
+        rows = self.report()
+        self.assertEqual(rows[self.first]["status"], "quarantined")
+        self.assertEqual(rows[self.first]["state"], "quarantined")
+        self.assertNotIn("superseded_by", rows[self.first])
+        self.assertEqual(rows[self.superse]["state"], "active")
+        skill.write_bytes(original)
+        self.assertEqual(self.report()[self.first]["state"], "superseded")
+
+    def test_rolled_back_superseder_leaves_the_older_lesson_active_again(self):
+        self.approve_superseding()
+        learn.rollback(self.superse, "Grok", "Withdraw the newer rule")
+        rows = self.report()
+        self.assertEqual(rows[self.superse]["status"], "rolled_back")
+        self.assertEqual(rows[self.superse]["state"], "rolled_back")
+        # A rolled-back lesson supersedes nothing: the older rule is active again.
+        self.assertEqual(rows[self.first]["state"], "active")
+        self.assertNotIn("superseded_by", rows[self.first])
+        recalled = [row["id"] for row in learn.recall("selector focus", "code")]
+        self.assertIn(self.first, recalled)
+        self.assertNotIn(self.superse, recalled)
+
+    def test_derived_chain_names_the_direct_superseder(self):
+        mid = self.approve_superseding("Retain selector focus")
+        top, _, _ = self.sup.lesson("Retain selector focus!", supersedes=mid)
+        rows = self.report()
+        # A <- B <- C: the older reports its direct superseder, never the endpoint.
+        self.assertEqual((rows[self.first]["state"], rows[self.first]["superseded_by"]),
+                         ("superseded", mid))
+        self.assertEqual((rows[mid]["state"], rows[mid]["superseded_by"]), ("superseded", top))
+        self.assertEqual(rows[top]["state"], "active")
+        self.assertNotIn("superseded_by", rows[top])
+        # Every manifest stays byte-identical to its approval digest: nothing rewritten.
+        for key in (self.first, mid, top):
+            folder = self.base / ".learning" / key
+            approval = read(sorted(folder.glob("change-*.json"))[-1])
+            self.assertEqual(digest(folder / "manifest.json"), approval["manifest"])
+            self.assertEqual(digest(folder / "SKILL.md"), approval["skill"])
 
 
 if __name__ == "__main__":

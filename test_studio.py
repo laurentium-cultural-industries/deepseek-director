@@ -106,6 +106,18 @@ class StudioTests(unittest.TestCase):
             self.assertIn("source",catalog.document("remocn/SKILL.md"))
             self.assertIn("source",catalog.document("frost-sequence-camera-orbit/SKILL.md"))
 
+    def test_hyperframes_skill_root_is_composed(self):
+        root=studio.CREATIVE/"hyperframes/skills"
+        text=studio.extra_patch(False)
+        self.assertIn("skill-filesystem",text)
+        self.assertIn(str(root),text)
+        c=json.loads(text.split("customSkillDirs: ",1)[1].split("\n",1)[0])
+        self.assertTrue(any(root in Path(x).parents or str(root)==x for x in c))
+        # The flagship reverse skill is installed under that root with its name preserved.
+        self.assertTrue((root/"reverse-any-video/SKILL.md").is_file())
+        if root.is_dir():
+            self.assertIn("reverse-any-video",catalog.skills())
+
     def test_registry_privacy(self):
         with self.assertRaises(ValueError):catalog.public_find("private@example.test")
 

@@ -62,7 +62,10 @@ def invoke(*args):
     out=io.StringIO()
     with contextlib.redirect_stdout(out):
         director.main(list(args))
-    return json.loads(out.getvalue())
+    text=out.getvalue().strip()
+    need(text,"Command produced no output. Nothing was delivered or recorded.")
+    try: return json.loads(text)
+    except ValueError as exc: raise ValueError("Command output was not complete JSON: "+text[:120]) from exc
 
 def gate_args(filename):
     return [sys.executable,"-I","-B",str(HERE/"source_check.py"),filename]
@@ -304,7 +307,15 @@ def main():
             for key,v in settings["env"].items():
                 argv.extend(["-c","mcp_servers.director_local.env."+key+"="+json.dumps(v,ensure_ascii=False)])
             if a.check:
-                result=json.loads(subprocess.check_output(argv+["mcp","get","director_local","--json"],timeout=30))
+                with subprocess.Popen(argv+["mcp","get","director_local","--json"],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as proc:
+                    try: stdout,_=proc.communicate(timeout=30)
+                    except subprocess.TimeoutExpired:
+                        proc.kill(); proc.communicate()
+                        raise ValueError("Codex configuration check timed out after 30 s")
+                raw=stdout.decode("utf-8","replace").strip()
+                need(raw,"Codex returned no configuration output")
+                try: result=json.loads(raw)
+                except ValueError as exc: raise ValueError("Codex configuration output was not JSON: "+raw[:120]) from exc
                 need(result["enabled"] and result["transport"]["args"]==settings["args"] and
                      result["transport"]["command"]==sys.executable, "Codex settings mismatch")
                 val={"configured_for_launcher":True,"server":"director_local"}

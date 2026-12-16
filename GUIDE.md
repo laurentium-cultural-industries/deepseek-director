@@ -168,7 +168,7 @@ The desktop's generated **`.state\director-plugin`** contains the manifest, a ma
 |---|---|---|
 | `lci-director` | `studio_search`, then `studio_read` on one address | 12 tools for art direction, project routes, Foundry, skills, Eve and lessons |
 | `opendesign` | `search_catalog` then `read_catalog` | Read-only snapshot, 152 systems, 169 skills, 115 templates |
-| `openmotion` | Read `openmotion://workflow/production/start` | Repository MCP, 16 tools. Reuse its index of 291 templates and 104 skills. Check revision before editing |
+| `openmotion` | Read `openmotion://workflow/production/start` | Repository MCP, 34 tools and 81 resources (measured 2026-12-16; see MCP.md). Reuse its index of 291 templates and 104 skills. Check revision before editing |
 | `eve-harness` | `eve_catalog` | Nine exposed tools in read-only mode with a separate store |
 | `eve-mix` | `eve_search` | Nine tools in the installed Mix build. The schema for project exchange differs from Harness |
 
@@ -176,7 +176,7 @@ The three plugin procedures are `director-studio` for general production, `film-
 
 ## Find skills and components
 
-The desktop workbench has **60 choices**. The 13 skills listed by your Verstak paths are combined with 24 motion and media skills, 19 additional community and source packages, the FFrames guide and the three Director procedures. OpenMotion and OpenDesign use separate catalogues. The counts are specific to these installed snapshots.
+The desktop workbench has **60 choices**. The 13 skills listed by your Verstak paths are combined with 24 motion and media skills, 19 additional community and source packages, the FFrames guide and the three Director procedures. OpenMotion and OpenDesign use separate catalogues. The counts are specific to these installed snapshots and change with the checkout; measured 2026-12-16 (see [connection details](MCP.md)).
 
 ```powershell
 python -B studio.py search "timing cut"

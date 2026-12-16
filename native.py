@@ -35,10 +35,11 @@ def account_patch():
 # DIRECTOR_MODEL_KEY_ENV for any OpenAI-compatible or self-hosted server. Only the key's variable name
 # is written into the profile; dsh resolves the key per request.
 ROUTES = {
-    "anthropic": ("anthropic-messages", "https://api.anthropic.com", "ANTHROPIC_API_KEY"),
-    "openai": ("openai-responses", "https://api.openai.com/v1", "OPENAI_API_KEY"),
-    "gemini": ("google-generative-ai", "https://generativelanguage.googleapis.com/v1beta", "GEMINI_API_KEY"),
-    "openrouter": ("openai-completions", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    # supports_effort: the named provider's model accepts an explicit reasoningEffort from the profile.
+    "anthropic": ("anthropic-messages", "https://api.anthropic.com", "ANTHROPIC_API_KEY", True),
+    "openai": ("openai-responses", "https://api.openai.com/v1", "OPENAI_API_KEY", True),
+    "gemini": ("google-generative-ai", "https://generativelanguage.googleapis.com/v1beta", "GEMINI_API_KEY", True),
+    "openrouter": ("openai-completions", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", True),
 }
 
 APIS = {"anthropic-messages", "openai-responses", "openai-completions", "google-generative-ai"}
@@ -63,15 +64,19 @@ def route():
             raise ValueError("A gateway route needs DIRECTOR_MODEL_BASE_URL: https, or http on localhost, no credentials")
         if api not in APIS:
             raise ValueError("DIRECTOR_MODEL_API must be one of "+", ".join(sorted(APIS)))
+        # Hand-declared gateway models report no reasoning-effort support. Kept as
+        # overridable config so the capability is data, not a provider-name test.
+        supports_effort=os.getenv("DIRECTOR_MODEL_SUPPORTS_EFFORT","0").strip()=="1"
     elif name in ROUTES:
-        api,url,key=ROUTES[name]
+        api,url,key,supports_effort=ROUTES[name]
     else:
         raise ValueError("DIRECTOR_MODEL must be <route>:<model> with route in "+", ".join([*ROUTES,"gateway"]))
     if not model or len(model)>120 or any(ord(c)<32 or ord(c)==127 or c in "  '\"" for c in model):
         raise ValueError("Name a model after the colon")
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", key):
         raise ValueError("DIRECTOR_MODEL_KEY_ENV must be an environment variable name")
-    return dict(provider="director-"+name,model=model,api=api,base_url=url,key_env=key,spec="director-"+name+":"+model)
+    return dict(provider="director-"+name,model=model,api=api,base_url=url,key_env=key,spec="director-"+name+":"+model,
+                supports_effort=bool(supports_effort))
 
 def route_patch(r):
     return f"""- insert:
@@ -98,10 +103,11 @@ def config(foundry=None, *, focused=False):
     # hand-declared model as supporting no reasoning effort at all: any
     # explicit reasoningEffort in the profile — "high", "max", even
     # "off" — fails the run at boot with UNSUPPORTED_REASONING_EFFORT.
-    # Gateway routes therefore omit the field entirely, focused or not;
+    # Gateway routes therefore omit the field entirely by default, focused or not;
     # the adapter accepts the omission as the provider's own default.
     # Other routes keep the studio preference: high when focused, else max.
-    effort_field="" if r and r["provider"]=="director-gateway" else "\n    reasoningEffort: " + ("high" if focused else "max")
+    # The route's own capability flag decides, not its provider name.
+    effort_field="" if r and not r["supports_effort"] else "\n    reasoningEffort: " + ("high" if focused else "max")
     # The llm-deepseek entry configures the DeepSeek provider plugin, not
     # the session's gateway model, so it always carries a concrete effort.
     ds_effort="high" if focused else "max"
@@ -171,12 +177,58 @@ def validate(state,foundry):
                      env=safe,capture_output=True,timeout=90)
     if r.returncode: raise ValueError("Profile validation failed. Inspect local dsh --dump-config diagnostics.")
     rt=route()
-    expected=[b"mcp-lci-director",b"agent-team",(rt["model"] if rt else "deepseek-flash").encode(),b"maxActiveSubagents",b"reasoningEffort",b"defaultEnabled",b"customSkillDirs"]
+    expected=[b"mcp-lci-director",b"agent-team",(rt["model"] if rt else "deepseek-flash").encode(),b"maxActiveSubagents",b"defaultEnabled",b"customSkillDirs"]
+    # llm-deepseek always carries a reasoningEffort entry; the session model's effort is
+    # optional and must match the route's capability flag. Check only the agent-default-model
+    # block: a profile-wide check would reject every gateway route on llm-deepseek's entry.
+    if not r.stdout:
+        raise ValueError("Profile output incomplete")
+    out=r.stdout.decode("utf8","replace")
+    if out.count("- id: agent-default-model")!=1:
+        raise ValueError("Profile output incomplete")
+    session=out.split("- id: agent-default-model",1)[1]
+    session=session.split("\n# ==",1)[0].split("\n- id:",1)[0]
+    if ("reasoningEffort" in session) != (rt["supports_effort"] if rt else True):
+        raise ValueError("Profile output incomplete")
     if not all(token in r.stdout for token in expected): raise ValueError("Profile output incomplete")
     key=rt["key_env"] if rt else "DEEPSEEK_API_KEY"
     return {"dsh":VERSION,"validated":True,"patch":str(patch),"auth":auth_mode(),
             "route":rt["spec"] if rt else "deepseek-official:deepseek-flash",
             "api_key_available":bool(env.get(key))}
+
+def preview_loop_section(run, msg=None):
+    """The loop contract for one native prompt: latest correction, frozen precedents, report path.
+
+    The same facts stay on disk (STEER.md, brief.md, result.md) for the worker's own reads and
+    for handoff workers; inlining them is the deterministic, non-mutating provider pattern from
+    Hermes Agent (agent/memory_context.py, MIT (c) 2025 Nous Research) so a single prompt carries
+    the loop state. Nothing is written and no model is called here.
+    """
+    run=Path(run)
+    brief=run.parent/"brief.md"
+    correction=(msg or "").strip()
+    if not correction and (run/"STEER.md").is_file():
+        text=(run/"STEER.md").read_text(encoding="utf8")
+        correction="" if text.strip()=="# Supervisor" else text.strip()
+    correction=correction or "(none)"
+    memory=run.parent/"job.json"
+    precedents=""
+    if memory.is_file():
+        try:
+            frozen=json.loads(memory.read_text(encoding="utf8")).get("memory") or {}
+        except (ValueError,OSError):
+            frozen={}
+        rows=frozen.get("lessons") or []
+        if isinstance(rows,list) and rows and all(isinstance(r,dict) for r in rows):
+            lines="".join(json.dumps(row,ensure_ascii=False,separators=(",",":"))+"\n" for row in rows)
+            precedents=f"Approved precedents already in the brief ({frozen.get('bytes')} bytes):\n{lines}\n"
+    return (f"Loop section (also on disk: {brief} is the frozen brief, STEER.md holds only the latest correction, "
+            f"write your delivery report to {run/'result.md'}).\n"
+            f"Latest correction: {correction}\n"
+            f"{precedents}"
+            f"External dependencies: create the next {run/'requests'}/N.json with kind, tool, args and why; "
+            f"check {run/'responses'}/N.json every 15s up to 40 times; do independent work while waiting.\n")
+
 
 def invoke(home,j,run,msg=None,sid=None):
     cmd,env=runtime(home)
@@ -215,8 +267,8 @@ def invoke(home,j,run,msg=None,sid=None):
     prompt=f"""Target project {j['cwd']}. Start with the assigned source files in that project. Keep project work inside the requested scope. Do not search parent directories or the Director installation for missing tools.
 If shell preparation fails, use the native read and patch tools for the scoped changes. Record unavailable gates for the supervisor without claiming a pass. Never change permissions to work around a failed shell.
 Supervisor folder {run}. Use lci-director MCP on demand.
-Read STEER.md in that folder before each edit and gate. It contains only the latest correction. Keep the original brief in force. For external dependencies, create the next requests/N.json with kind, tool, args and why. Check responses/N.json every 15s up to 40 times. Do independent work while waiting. Report an unresolved request as blocked. Write the delivery report to {run / 'result.md'}.
-""" + (msg or (run.parent/"brief.md").read_text(encoding="utf8"))
+Read STEER.md in that folder before each edit and gate. It contains only the latest correction. Keep the original brief in force. Report an unresolved request as blocked.
+""" + preview_loop_section(run, msg) + (msg or (run.parent/"brief.md").read_text(encoding="utf8"))
     if j.get("focus"):
         from focus import prompt as focused_prompt
         prompt=focused_prompt(j,run,msg or (run.parent/"brief.md").read_text(encoding="utf8"),resuming=bool(msg))

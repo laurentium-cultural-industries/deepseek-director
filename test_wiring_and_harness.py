@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -15,6 +16,7 @@ import agent
 import bridge
 import connections
 import director
+import native
 import steering
 import studio
 import workspace_inputs
@@ -264,6 +266,217 @@ class TestHarnessEnhancements(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     agent.call("director_check", key)
             self.assertFalse(marker.exists())
+
+
+class TestSteerLockRecovery(unittest.TestCase):
+    """steering.replace stale-lock recovery (Hermes idle_schedule/curator claim idea, MIT (c) 2025 Nous Research)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.run = self.root / "job" / "handoff"
+        self.run.mkdir(parents=True)
+        self.lock = self.root / "job" / "steer.lock"
+
+    def test_live_owner_lock_is_honoured(self):
+        # A fresh lock owned by this process is a live writer, never a stale one.
+        owner = json.dumps({"pid": os.getpid(), "at": time.time()})
+        self.lock.write_text(owner, encoding="utf8")
+        with self.assertRaises(ValueError) as caught:
+            steering.replace(self.run, "New correction")
+        self.assertIn("Steering in progress", str(caught.exception))
+        self.assertEqual(self.lock.read_text(encoding="utf8"), owner)
+        self.assertFalse((self.run / "STEER.md").exists())
+
+        # A fresh lock whose owner cannot be proven dead (alive, or unprovable on this host)
+        # is honoured and left byte-for-byte untouched.
+        other = json.dumps({"pid": 12345, "at": time.time()})
+        self.lock.write_text(other, encoding="utf8")
+        with patch.object(steering, "_owner_alive", return_value=True):
+            with self.assertRaises(ValueError):
+                steering.replace(self.run, "New correction")
+        self.assertEqual(self.lock.read_text(encoding="utf8"), other)
+        with patch.object(steering, "_owner_alive", return_value=None):
+            with self.assertRaises(ValueError):
+                steering.replace(self.run, "New correction")
+        self.assertEqual(self.lock.read_text(encoding="utf8"), other)
+        self.assertFalse(Path(str(self.lock) + ".guard").exists())
+
+    def test_dead_owner_lock_is_recovered(self):
+        self.lock.write_text(json.dumps({"pid": 424242, "at": time.time()}), encoding="utf8")
+        if steering._owner_alive({"pid": 424242}) is None:
+            self.skipTest("Host cannot prove a dead PID (e.g. Windows); covered by the patched test below")
+        if steering._owner_alive({"pid": 424242}):
+            self.skipTest("PID 424242 is alive on this host; covered by the patched test below")
+        self.assertEqual(steering._owner_alive({"pid": 424242}), False)
+        result = steering.replace(self.run, "Apply the supervisor correction")
+        self.assertTrue(result["changed"])
+        self.assertEqual((self.run / "STEER.md").read_text(encoding="utf8"), "Apply the supervisor correction")
+        # The recovered lock belongs to this process and is released on exit.
+        self.assertFalse(self.lock.exists())
+        self.assertFalse(Path(str(self.lock) + ".guard").exists())
+
+    def test_dead_owner_lock_is_recovered_with_patched_probe(self):
+        # Platform-independent: a fresh lock (well inside the window) whose owner probe says
+        # dead is recovered on PID evidence alone, whatever os.kill would say on this host.
+        self.lock.write_text(json.dumps({"pid": 424242, "at": time.time()}), encoding="utf8")
+        with patch.object(steering, "_owner_alive", return_value=False):
+            result = steering.replace(self.run, "Recovered on a dead-PID verdict")
+        self.assertTrue(result["changed"])
+        self.assertEqual((self.run / "STEER.md").read_text(encoding="utf8"), "Recovered on a dead-PID verdict")
+        self.assertFalse(self.lock.exists())
+
+    def test_unparseable_lock_blocks_until_older_than_window(self):
+        self.lock.write_text("{not json", encoding="utf8")
+        with self.assertRaises(ValueError):
+            steering.replace(self.run, "Unreadable young lock blocks")
+        self.assertTrue(self.lock.exists())
+
+    def test_empty_lock_blocks_until_older_than_window(self):
+        self.lock.write_text("", encoding="utf8")
+        with patch.dict(os.environ, {}):
+            with self.assertRaises(ValueError):
+                steering.replace(self.run, "Young lock blocks")
+        self.assertTrue(self.lock.exists())
+
+        old = time.time() - steering.LOCK_STALE_SECONDS - 60
+        os.utime(self.lock, (old, old))
+        result = steering.replace(self.run, "Age-expired lock recovered")
+        self.assertTrue(result["changed"])
+        self.assertEqual((self.run / "STEER.md").read_text(encoding="utf8"), "Age-expired lock recovered")
+        self.assertFalse(self.lock.exists())
+
+    def test_window_is_bounded_by_env(self):
+        self.lock.write_text("", encoding="utf8")
+        age = 30  # inside every valid window; outside none once the window is respected
+        old = time.time() - age
+        os.utime(self.lock, (old, old))
+
+        def window(value):
+            with patch.dict(os.environ, {steering.LOCK_STALE_ENV: value}):
+                return steering.lock_window()
+
+        self.assertEqual(window("60"), 60)
+        self.assertEqual(window("600"), 600)
+        # Out-of-range or unreadable values fall back to the default, never to "never".
+        for bad in ("0", "-5", "86401", "soon", "", "1.5"):
+            self.assertEqual(window(bad), steering.LOCK_STALE_SECONDS, bad)
+
+        # A 30 s-old lock inside a 60 s window blocks; the same lock is recovered once the
+        # window is shorter than its age (20 s), which proves the env value is what decides.
+        with patch.dict(os.environ, {steering.LOCK_STALE_ENV: "60"}):
+            with self.assertRaises(ValueError):
+                steering.replace(self.run, "Still inside the window")
+        self.assertTrue(self.lock.exists())
+        with patch.dict(os.environ, {steering.LOCK_STALE_ENV: "20"}):
+            result = steering.replace(self.run, "Recovered inside the shorter window")
+        self.assertTrue(result["changed"])
+        self.assertEqual((self.run / "STEER.md").read_text(encoding="utf8"), "Recovered inside the shorter window")
+        self.assertFalse(self.lock.exists())
+        self.assertGreater(age, 20)
+
+    def test_release_keeps_a_lock_taken_over_by_another_process(self):
+        lock = self.root / "job" / "steer.lock"
+        lock.write_text(json.dumps({"pid": 987654, "at": time.time()}), encoding="utf8")
+        steering._release_lock(lock)
+        self.assertTrue(lock.exists())
+        lock.write_text(json.dumps({"pid": os.getpid(), "at": time.time()}), encoding="utf8")
+        steering._release_lock(lock)
+        self.assertFalse(lock.exists())
+
+
+class TestPreviewLoopSection(unittest.TestCase):
+    """native.preview_loop_section inlines the loop contract while STEER.md, brief.md and result.md stay on disk."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.run = self.root / "job" / "native"
+        self.run.mkdir(parents=True)
+        self.brief = self.root / "job" / "brief.md"
+        self.brief.write_text("# Brief\nFrozen task text.\n", encoding="utf8")
+
+    def touched(self):
+        return sorted((str(p.relative_to(self.root)), p.stat().st_size) for p in self.root.rglob("*") if p.is_file())
+
+    def test_empty_correction_and_paths(self):
+        before = self.touched()
+        text = native.preview_loop_section(self.run)
+        self.assertIn("Latest correction: (none)", text)
+        self.assertIn(str(self.brief), text)
+        self.assertIn(str(self.run / "result.md"), text)
+        self.assertIn(str(self.run / "requests"), text)
+        self.assertIn(str(self.run / "responses"), text)
+        self.assertNotIn("Approved precedents", text)
+        # Pure renderer: nothing written, no steering file invented.
+        self.assertEqual(self.touched(), before)
+        self.assertFalse((self.run / "STEER.md").exists())
+
+    def test_latest_correction_comes_from_steer_or_message(self):
+        (self.run / "STEER.md").write_text("# Supervisor\n", encoding="utf8")
+        self.assertIn("Latest correction: (none)", native.preview_loop_section(self.run))
+
+        steering.replace(self.run, "Use the monochrome direction")
+        from_file = native.preview_loop_section(self.run)
+        self.assertIn("Latest correction: Use the monochrome direction", from_file)
+        self.assertIn(str(self.brief), from_file)
+
+        # An explicit message is the correction that travels; STEER.md is unchanged by the render.
+        explicit = native.preview_loop_section(self.run, "Fresh correction for this turn")
+        self.assertIn("Latest correction: Fresh correction for this turn", explicit)
+        self.assertNotIn("monochrome", explicit)
+        self.assertEqual((self.run / "STEER.md").read_text(encoding="utf8"), "Use the monochrome direction")
+
+    def test_approved_precedents_included_only_when_frozen(self):
+        rows = [
+            {"id": "lesson-" + "a" * 20, "rule": "Never add tiled feature boxes.", "counterexample": "no boxes"},
+        ]
+        job = {"memory": {"mode": "auto", "max_bytes": 1024, "bytes": 87, "lessons": rows}}
+        (self.root / "job" / "job.json").write_text(json.dumps(job), encoding="utf8")
+        text = native.preview_loop_section(self.run)
+        self.assertIn("Approved precedents already in the brief (87 bytes):", text)
+        self.assertIn(json.dumps(rows[0], ensure_ascii=False, separators=(",", ":")), text)
+        # The frozen block is part of the brief regardless of the correction travelling this turn.
+        self.assertIn("Approved precedents already in the brief (87 bytes):", native.preview_loop_section(self.run, "ping"))
+
+        job["memory"] = {"mode": "off", "bytes": 0, "lessons": []}
+        (self.root / "job" / "job.json").write_text(json.dumps(job), encoding="utf8")
+        self.assertNotIn("Approved precedents", native.preview_loop_section(self.run))
+
+        job["memory"] = {"lessons": "not-a-list"}
+        (self.root / "job" / "job.json").write_text(json.dumps(job), encoding="utf8")
+        self.assertNotIn("Approved precedents", native.preview_loop_section(self.run))
+
+        (self.root / "job" / "job.json").write_text("{broken", encoding="utf8")
+        self.assertIn("Latest correction: (none)", native.preview_loop_section(self.run))
+
+    def test_correction_bound_is_1024_bytes(self):
+        limit = steering.LIMIT
+        self.assertEqual(limit, 1024)
+        full = "x" * limit
+        text = native.preview_loop_section(self.run, full)
+        self.assertIn("Latest correction: " + full + "\n", text)
+
+        over = "x" * (limit + 1)
+        with self.assertRaises(ValueError):
+            steering.replace(self.run, over)
+        self.assertFalse((self.run / "STEER.md").exists())
+
+        # The renderer does not truncate a too-long message: it emits it and steering.replace is the gate.
+        self.assertIn("Latest correction: " + over + "\n", native.preview_loop_section(self.run, over))
+
+        # A file-attached correction is short on disk and the full note stays staged under the run.
+        note = self.root / "NOTE.md"
+        note.write_text("# Note\n" + "Long detail. " * 200, encoding="utf8")
+        pointer = steering.build_file_pointer(self.run, note, "Apply the long note")
+        steering.replace(self.run, pointer["message"])
+        steer_bytes = (self.run / "STEER.md").read_bytes()
+        self.assertLessEqual(len(steer_bytes), limit)
+        self.assertIn(str(Path(pointer["staged"])), steer_bytes.decode("utf8"))
+        self.assertEqual(Path(pointer["staged"]).read_bytes(), note.read_bytes())
+        self.assertIn(str(Path(pointer["staged"])), native.preview_loop_section(self.run))
 
 
 if __name__ == "__main__":

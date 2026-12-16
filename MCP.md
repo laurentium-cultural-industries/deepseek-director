@@ -9,7 +9,7 @@ python -B creative_mcp.py patch
 python -B -m unittest -v test_creative_mcp
 ```
 
-The doctor returns JSON and exits nonzero when either server is missing or fails a read. It negotiates MCP 2025-06-18 and prints names, versions, byte counts and content hashes. Run it once per installation or after a tool change. Supervise the actual job using its existing session.
+The doctor returns JSON and exits nonzero when either server is missing or fails a read. `python -B connections.py` is the five-server check: it also exercises expected-tool reads for `lci-director`, `eve-harness` and `eve-mix` (see `connections.py:8-22`). It negotiates MCP 2025-06-18 and prints names, versions, byte counts and content hashes. Run it once per installation or after a tool change. Supervise the actual job using its existing session.
 
 ## Using the tools
 
@@ -45,11 +45,11 @@ Preparation reads the pinned Git tree and fetches the SDK modules needed by the 
 | Read | Observation |
 |---|---|
 | OpenDesign list_skills, search_catalog, read_catalog | 3 exposed tools, 152 design systems, 169 skills and 115 template recipes. od://design-systems/agentic/DESIGN.md returned 3,127 bytes. The source package is 0.27.4 and the wire server identifies as 0.2.0. |
-| OpenMotion resources/read | 16 tools, 61 resources. openmotion://workflow/production/start returned 8,845 bytes. The checked-out server identifies as 0.0.1. |
+| OpenMotion tools/list, resources/list | Measured 2026-12-16 on the installed checkout `/home/hatch/workspace/tools/open-motion/mcp.ts` with a raw MCP handshake in the native.patch.yml environment: 34 tools, 81 resources, 0 resource templates. The server identifies as version 0.0.1. An earlier Dec 15 reading of 16 tools and 61 resources was stale; the workflow resource `openmotion://workflow/production/start` returned 8,845 bytes. |
 | Separate OpenMotion template inventory | 395 JSONL rows comprising 287 Prism templates, 4 built-ins and 104 skills. The first process took 713.42 s while disk access was slow. Reuse the index returned by the tool. The configured tool timeout is 900 s. The doctor uses a smaller workflow read. |
 
 ## Sources
 
 - [OpenDesign stdio server](https://github.com/nexu-io/open-design/blob/5898d2fe6b4fe3696dac5b813a52a2ddeabbff45/apps/daemon/src/mcp.ts), [lockfile](https://github.com/nexu-io/open-design/blob/5898d2fe6b4fe3696dac5b813a52a2ddeabbff45/pnpm-lock.yaml) and [content](https://github.com/nexu-io/open-design/tree/5898d2fe6b4fe3696dac5b813a52a2ddeabbff45/design-systems), Dec 10, 2026.
-- [OpenMotion source setup](https://github.com/nexu-io/openmotion#manual-mcp), checked Dec 15, 2026. The local checkout has no Git metadata. Its mcp.ts SHA-256 was a773c6e411a30454849889469eb63d3a5edd00353da7e86a6d97329e11287e6b.
+- [OpenMotion source setup](https://github.com/nexu-io/openmotion#manual-mcp), checked Dec 15, 2026. The local checkout has no Git metadata. On Dec 15 its mcp.ts SHA-256 was a773c6e411a30454849889469eb63d3a5edd00353da7e86a6d97329e11287e6b; the installed copy measured Dec 16 hashes d68ca4caaad8ccc888ee54622e4ab909ea80182ed8c0b58ef45f100bbc7c7ce6, so the tool and resource counts grew with the checkout.
 - [DeepSeek Harness release](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2), Dec 14, 2026. The local dsh-mcp-client schema was inspected Dec 15, 2026.

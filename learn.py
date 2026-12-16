@@ -1,4 +1,11 @@
-"""Promote a Director lesson after one separate, accepted job. Local data only."""
+"""Promote a Director lesson after one separate, accepted job. Local data only.
+
+An approval may supersede an older active lesson in the same lane (Muse's
+"supersede, never silently edit" provenance rule): the superseded lesson's
+manifest and SKILL.md are never rewritten; the chain lives in the newer
+approval's change record (`supersedes: <id>`) and in outcomes.report's
+derived state.
+"""
 import argparse
 import hashlib
 import tempfile
@@ -140,7 +147,27 @@ def _holdout_intact(base, approval):
     return True
 
 
-def approve(key, holdout, reviewer, note, checked_exception=False):
+def _approval(folder):
+    """(manifest, approval record, approval digest) of the current approval."""
+    changes = _history(folder)
+    need(changes and read(changes[-1])["decision"] == "approve", "No active approval")
+    approval = changes[-1]
+    data = read(folder / "manifest.json")
+    need(data["id"] == folder.name, "Wrong lesson")
+    return data, read(approval), digest(approval)
+
+
+def _lesson_active(folder, approval, data=None):
+    """True when this approval still holds: intact manifest, skill and holdout evidence."""
+    return (isinstance(approval.get("at"), str) and approval.get("exception_checked") is True
+            and isinstance(data, dict) and data.get("id") == folder.name
+            and (approval.get("lane") is None or approval.get("lane") == data.get("lane"))
+            and digest(folder / "manifest.json") == approval["manifest"]
+            and digest(folder / "SKILL.md") == approval["skill"]
+            and _holdout_intact(_base(), approval))
+
+
+def approve(key, holdout, reviewer, note, checked_exception=False, supersedes=None):
     need(checked_exception, "Check the exception against the result first")
     folder = _item(key)
     changes = _history(folder)
@@ -166,10 +193,31 @@ def approve(key, holdout, reviewer, note, checked_exception=False):
     need(len(docs) == 1, "Holdout failed first review. Rework this candidate before promotion")
     need(not any(read(p).get("holdout") == holdout for p in changes), "Use a new holdout")
     need(mark == _run_mark(run) and not (target / "start.lock").exists(), "Holdout changed during approval")
+    extra = {}
+    if supersedes is not None:
+        need(isinstance(supersedes, str) and re.fullmatch(r"lesson-[a-f0-9]{20}", supersedes),
+             "Invalid supersedes lesson ID")
+        need(supersedes != key, "A lesson cannot supersede itself")
+        older = _item(supersedes)
+        need(older.is_dir() and not older.is_symlink(), "Superseded lesson not found")
+        try:
+            old_data, old_approval, _ = _approval(older)
+            intact = _lesson_active(older, old_approval, old_data)
+        except (*_BAD, TypeError):
+            old_data, intact = {}, False
+        need(old_data.get("lane") == data["lane"], "Supersede a lesson in the same lane")
+        need(intact, "Superseded lesson is not active")
+        # Never name a lesson another active same-lane lesson already supersedes.
+        import outcomes
+        current = outcomes._states(_base())
+        need(current.get(supersedes) == ("active", None),
+             "Superseded lesson is already superseded")
+        extra["supersedes"] = supersedes
+        extra["lane"] = data["lane"]
     result = _record(folder, changes, "approve", reviewer, note, holdout=holdout,
                    engine=j["engine"], run_mark=mark,
                    evidence=digest(docs[-1]), exception_checked=True,
-                   manifest=digest(folder / "manifest.json"), skill=digest(folder / "SKILL.md"))
+                   manifest=digest(folder / "manifest.json"), skill=digest(folder / "SKILL.md"), **extra)
     try:
         index(refresh=False)
     except (OSError, ValueError, RecursionError):
@@ -312,6 +360,8 @@ def main():
         if verb == "approve":
             p.add_argument("--holdout", required=True)
             p.add_argument("--checked-exception", action="store_true")
+            p.add_argument("--supersedes", metavar="LESSON",
+                           help="Lesson ID this approval supersedes (same lane, currently active)")
     p = actions.add_parser("recall")
     p.add_argument("lane")
     p.add_argument("query")
