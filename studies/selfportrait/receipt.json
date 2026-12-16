@@ -62,7 +62,7 @@
     "node": "24.22.3",
     "ffmpeg": "7.0.2",
     "browser": "Microsoft Edge 159.0.4402.55",
-    "supervisorTests": 142
+    "supervisorTests": 168
   },
   "counts": {
     "mcpTools": 34,

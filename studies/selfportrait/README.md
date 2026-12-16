@@ -18,6 +18,12 @@ The composition is `SelfPortrait.html`, byte-identical to `index.html` at versio
 the OpenMotion data directory as project `1b8cf217-7fa6-43ae-b52c-448b892d793b`, version 4. Export it
 through the local engine, or open the review page beside the film.
 
+`assets/gsap.min.js` (GSAP 3.15.0, `sha256 92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb`,
+72,927 bytes — the build the render stack shipped beside the project) and its `assets/GSAP-LICENSE.txt`
+are vendored in this folder, so the composition opens and seeks from the committed tree alone and no
+build or network step is needed. The file is loaded by path, not inlined, so the composition hash above
+is unchanged.
+
 ```sh
 python3 -B creative_mcp.py doctor
 # openmotion_export_request on the project above, then compare against the receipt
