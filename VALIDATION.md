@@ -42,11 +42,12 @@ The desktop had no DeepSeek provider key. No billable DeepSeek response, model q
 
 ## Installed studio
 
-The native profile was checked by dsh 0.3.0-rc.2 on the Windows workstation. It has team mode enabled, max reasoning effort and seven child slots. One lead owns integration. Native jobs start in workspace-write mode. The existing Linux wrapper retains its own policies.
+The native profile was checked by dsh 0.3.0-rc.2 on the Windows workstation. It has team mode enabled, high reasoning effort in focused jobs or max in team jobs, and seven child slots; a `DIRECTOR_MODEL` route to another provider or a local gateway omits reasoning effort on the session model, focused or not (tested: `test_routes.test_local_gateway`, `test_director.Workflow.test_gateway_route_omits_effort_and_defaults_are_isolated`). One lead owns integration. Native jobs start in workspace-write mode. The existing Linux wrapper retains its own policies.
 
 | Check | Observed result |
 |---|---|
-| Regression suite | 60 Python tests passed on Windows. On the second host 58 passed and two local inventories were skipped. The tests include synthetic model events and real local processes. |
+| Regression suite (campaign, 16 December 2026) | 169 Python tests pass with the `DIRECTOR_MODEL*` variables cleared (exit 0, one skip); under the harness keyless-gateway environment (`DIRECTOR_MODEL=gateway:deepseek-chat`, base URL, `openai-completions`) the same 169 pass after the test-isolation fix in `test_director.py`/`test_focus.py` — before it, 168 tests ran with two failures and one error caused by the ambient route leaking into tests that assume the default DeepSeek route. |
+| Regression suite (release, 15 December 2026) | 60 Python tests passed on Windows. On the second host 58 passed and two local inventories were skipped. The tests include synthetic model events and real local processes. |
 | Live MCP reads | All five endpoints returned content. The Director bridge listed 12 tools, Eve Harness and Mix nine each, OpenDesign three and OpenMotion 16. These are per-server counts. |
 | Catalogue | 24 base guides verified, 19 additional source and community packages verified, one FFrames guide and three Director procedures. 13 Verstak entries bring the preview index to 60. Public skills.sh discovery returned Remotion results. The generic third-party stage and enable path was not used to grant a new outside package execution rights. |
 | Eve | All 22 existing templates round-tripped locally. The installed Harness revision begins 3c3c0515. The ribbon-film assembly produced 41 files with Mix archive SHA-256 `bc6451e9252ad18f6c74dd3012f32f82dc3a06f47660e24449f33bb22ce3f883`. |

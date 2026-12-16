@@ -51,7 +51,7 @@ class Focus(unittest.TestCase):
         self.assertFalse((director.BASE/'one'/'native').exists())
 
     def test_effective_profiles(self):
-        with patch.dict(os.environ,DIRECTOR_DSH_AUTH='environment'):
+        with fixture.deepseek_defaults(), patch.dict(os.environ,DIRECTOR_DSH_AUTH='environment'):
             small=native.config(focused=True)
             team=native.config()
         self.assertIn('defaultEnabled: false',small)

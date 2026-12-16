@@ -94,17 +94,26 @@ def config(foundry=None, *, focused=False):
     account=auth_mode()=="account" and r is None
     provider=r["provider"] if r else "deepseek-account" if account else "deepseek-official"
     model=r["model"] if r else "deepseek-flash"
-    effort="high" if focused else "max"
+    # A gateway route's model is hand-declared, and pi-ai reports a
+    # hand-declared model as supporting no reasoning effort at all: any
+    # explicit reasoningEffort in the profile — "high", "max", even
+    # "off" — fails the run at boot with UNSUPPORTED_REASONING_EFFORT.
+    # Gateway routes therefore omit the field entirely, focused or not;
+    # the adapter accepts the omission as the provider's own default.
+    # Other routes keep the studio preference: high when focused, else max.
+    effort_field="" if r and r["provider"]=="director-gateway" else "\n    reasoningEffort: " + ("high" if focused else "max")
+    # The llm-deepseek entry configures the DeepSeek provider plugin, not
+    # the session's gateway model, so it always carries a concrete effort.
+    ds_effort="high" if focused else "max"
     # The pinned basic compactor checks the smaller of ratio and available budget.
     ratio,keep=("0.0625",8192) if focused else ("0.125",24576)
     common = (account_patch() if account else "") + """- id: agent-default-model
   config:
     provider: """ + provider + """
-    model: """ + json.dumps(model) + """
-    reasoningEffort: """ + effort + """
+    model: """ + json.dumps(model) + effort_field + """
 - id: llm-deepseek
   config:
-    reasoningEffort: """ + effort + """
+    reasoningEffort: """ + ds_effort + """
 - id: compaction-basic
   config:
     thresholdRatio: """ + ratio + """

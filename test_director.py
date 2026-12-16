@@ -1,6 +1,6 @@
 """No network, API keys or live jobs needed. Uses an isolated repository and synthetic dsh runs."""
 import io, json, os, subprocess, sys, tempfile, unittest
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,8 +9,20 @@ import native
 from receipts import read, digest, evidence, inspect_web
 from test_telemetry import OPEN, FINAL, EXIT, RESUME
 
+ROUTE_ENV=("DIRECTOR_MODEL","DIRECTOR_MODEL_BASE_URL","DIRECTOR_MODEL_API","DIRECTOR_MODEL_KEY_ENV")
+@contextmanager
+def deepseek_defaults():
+    """No ambient DIRECTOR_MODEL* route: the defaults a plain DeepSeek install sees."""
+    with patch.dict(os.environ):
+        for name in ROUTE_ENV: os.environ.pop(name,None)
+        yield
+
 class Workflow(unittest.TestCase):
     def setUp(self):
+        p=patch.dict(os.environ)
+        p.start()
+        self.addCleanup(p.stop)
+        for name in ROUTE_ENV: os.environ.pop(name,None)
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root=Path(temp.name).resolve()
@@ -252,12 +264,12 @@ print(json.dumps({'type':'final','sessionId':'stable','reason':{'kind':'complete
         self.assertEqual(self.go("next",a[1])["action"],"run_checks")
 
     def test_no_key_no_run(self):
-        with patch.dict(os.environ,DIRECTOR_DSH_AUTH="environment"), patch.object(native,"runtime",return_value=([],{})):
+        with deepseek_defaults(), patch.dict(os.environ,DIRECTOR_DSH_AUTH="environment"), patch.object(native,"runtime",return_value=([],{})):
             with self.assertRaises(ValueError): native.invoke(self.root,{},self.run)
             self.assertFalse(self.run.exists())
 
     def test_account_auth_is_explicit_and_never_embeds_credentials(self):
-        with patch.dict(os.environ,DIRECTOR_DSH_AUTH="account"), patch.object(Path,"home",return_value=self.root):
+        with deepseek_defaults(), patch.dict(os.environ,DIRECTOR_DSH_AUTH="account"), patch.object(Path,"home",return_value=self.root):
             with self.assertRaises(ValueError):native.config()
             path=self.root/".dsh"/".credentials.yaml"
             path.parent.mkdir()
@@ -267,10 +279,26 @@ print(json.dumps({'type':'final','sessionId':'stable','reason':{'kind':'complete
             self.assertIn(json.dumps(str(path)),data)
             self.assertIn("provider: deepseek-account",data)
             self.assertIn("- id: authorization\n  disabled: false",data)
-        with patch.dict(os.environ,DIRECTOR_DSH_AUTH="unknown"):
+        with deepseek_defaults(), patch.dict(os.environ,DIRECTOR_DSH_AUTH="unknown"):
             with self.assertRaises(ValueError):native.config()
-        with patch.dict(os.environ,DIRECTOR_DSH_AUTH="environment"):
+        with deepseek_defaults(), patch.dict(os.environ,DIRECTOR_DSH_AUTH="environment"):
             self.assertNotIn(".credentials.yaml",native.config())
+
+    def test_gateway_route_omits_effort_and_defaults_are_isolated(self):
+        gateway=dict(DIRECTOR_MODEL="gateway:deepseek-chat",DIRECTOR_MODEL_BASE_URL="http://127.0.0.1:8917/v1",DIRECTOR_MODEL_API="openai-completions")
+        with patch.dict(os.environ,gateway), patch.object(Path,"home",return_value=self.root):
+            for focused in (False,True):
+                text=native.config(focused=focused)
+                self.assertIn("provider: director-gateway",text)
+                self.assertIn('model: "deepseek-chat"',text)
+                default=text.split("- id: agent-default-model")[1].split("- id: ")[0]
+                self.assertNotIn("reasoningEffort",default)
+                self.assertIn("reasoningEffort: "+("high" if focused else "max"),text.split("- id: llm-deepseek")[1].split("- id: ")[0])
+            self.assertEqual(native.route()["provider"],"director-gateway")
+            with patch.dict(os.environ,DIRECTOR_DSH_AUTH="account"):
+                self.assertIn("provider: director-gateway",native.config())
+        self.assertIsNone(native.route())
+        self.assertIn("provider: deepseek-official",native.config())
 
     def test_stdio(self):
         messages=[dict(id=1,method="initialize",params={"protocolVersion":"2025-06-18"}),

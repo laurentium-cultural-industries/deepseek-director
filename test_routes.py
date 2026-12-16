@@ -37,6 +37,18 @@ class Routes(unittest.TestCase):
                      DIRECTOR_MODEL_KEY_ENV="OLLAMA_API_KEY")
         self.assertIn('model: "qwen3:32b"', c)
         self.assertIn('baseURL: "http://127.0.0.1:11434/v1"', c)
+        # A hand-declared gateway model supports no reasoning effort at all:
+        # focused or not, the session model must omit the field (the DeepSeek
+        # provider entry keeps its own), or the run dies at boot.
+        for focused in (True, False):
+            with patch.dict(os.environ, {"DIRECTOR_MODEL": "gateway:qwen3:32b",
+                    "DIRECTOR_MODEL_BASE_URL": "http://127.0.0.1:11434/v1", "DIRECTOR_MODEL_KEY_ENV": "OLLAMA_API_KEY"}), \
+                 patch("studio.extra_patch", return_value=""), patch("creative_mcp.patch", return_value=""):
+                text = native.config(focused=focused)
+            default = text.split("- id: agent-default-model")[1].split("- id: ")[0]
+            self.assertNotIn("reasoningEffort", default)
+            self.assertIn("reasoningEffort: " + ("high" if focused else "max"),
+                          text.split("- id: llm-deepseek")[1].split("- id: ")[0])
 
     def test_rejects_bad_input(self):
         bad = [dict(DIRECTOR_MODEL="mystery:x"), dict(DIRECTOR_MODEL="anthropic:"),

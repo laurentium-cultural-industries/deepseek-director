@@ -25,7 +25,7 @@ A focused assignment names one ordinary, top-level file. The prompt requests nat
 
 | New native job | Focus | Standard team |
 |---|---|---|
-| Effort | high | max |
+| Effort (DeepSeek routes; a `DIRECTOR_MODEL` route to another provider or a local gateway omits the field on the session model, focused or not) | high | max |
 | Lead input warning | 48,000 | 120,000 |
 | dsh compaction threshold ratio | 0.0625 | 0.125 |
 | Approximate trigger on a 1,048,576-token window | 65,536 | 131,072 |

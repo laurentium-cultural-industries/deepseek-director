@@ -50,14 +50,6 @@ def build_file_pointer(run, source_path, summary_text=None):
     return dict(message=msg, staged=str(staged), source=str(src), bytes=len(raw), sha256=digest)
 
 
-def attach_file(run, source_path, summary_text=None):
-    """Attach a long correction file by path and update STEER.md with the bounded pointer."""
-    info = build_file_pointer(run, source_path, summary_text)
-    res = replace(run, info["message"])
-    res.update({k: info[k] for k in ("staged", "source", "bytes", "sha256")})
-    return res
-
-
 def replace(run, message=None):
     """Archive before replacing. Never show a half-written note. None clears at resume."""
     data = EMPTY if message is None else pack(message)
