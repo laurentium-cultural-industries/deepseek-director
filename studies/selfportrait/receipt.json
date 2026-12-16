@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "film": "Self Portrait",
+  "date": "2026-12-15",
+  "project": {
+    "projectId": "1b8cf217-7fa6-43ae-b52c-448b892d793b",
+    "versionNumber": 4,
+    "versionId": "a04108ec-79ed-4d96-8bbc-e490505680c2",
+    "revision": "e0a1fd89be48af4b2b44b88f0c3a1d20bc287a26924a3419f51400d1ec5fd77e",
+    "source": "agent",
+    "composition": "index.html",
+    "method": "canvas 2D, one paused GSAP timeline over a single time value",
+    "compositionSha256": "49ab3ea91608fe76ed1cb3b3ad6a214d1cfdae9f3b4cb7a5df1badc3f3506972",
+    "compositionFile": "studies/selfportrait/SelfPortrait.html"
+  },
+  "export": {
+    "jobId": "e4ced58b-1953-431c-9e84-7a4239cfef60",
+    "file": "Self Portrait.mp4",
+    "sha256": "51db82d8cba907c91c4a924f0c367296de9a90303f75a1d3cc4b6647ba812df8",
+    "bytes": 1319627
+  },
+  "video": {
+    "codec": "h264",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "frames": 360,
+    "durationSeconds": 12.0,
+    "audio": "silent"
+  },
+  "determinism": {
+    "renders": 2,
+    "secondJobId": "c0135452-fe1f-48a6-876b-56fe526fa9bd",
+    "identicalBytes": true,
+    "identicalFrames": 360,
+    "comparedFrames": 360
+  },
+  "revisions": [
+    {
+      "versionNumber": 2,
+      "jobId": "0f26b9da-d13e-4261-936b-b543fb715a18",
+      "verdict": "rejected",
+      "reason": "title overflowed the right edge; counters carried zero padding"
+    },
+    {
+      "versionNumber": 3,
+      "jobId": "e0887ffe-ac13-49d7-97bb-ae5e8965be03",
+      "verdict": "superseded",
+      "reason": "title measured and fit to the column; wiped in; counters unpadded"
+    },
+    {
+      "versionNumber": 4,
+      "jobId": "e4ced58b-1953-431c-9e84-7a4239cfef60",
+      "verdict": "accepted",
+      "reason": "same composition with the suite re-measured at 168 tests, so the film matches the tree it ships in"
+    }
+  ],
+  "toolchain": {
+    "openmotion": "0.2.1",
+    "engine": "bundled HyperFrames",
+    "mcp": "2025-06-18",
+    "node": "24.22.3",
+    "ffmpeg": "7.0.2",
+    "browser": "Microsoft Edge 159.0.4402.55",
+    "supervisorTests": 168
+  },
+  "counts": {
+    "mcpTools": 34,
+    "templates": 291,
+    "tests": 168
+  }
+}
