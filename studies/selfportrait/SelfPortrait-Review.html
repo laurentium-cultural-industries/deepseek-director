@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self Portrait — study</title>
+<style>
+  :root{
+    --ink:#0c0e0d; --panel:#111513; --line:#232a26; --paper:#f2efe6;
+    --dim:#6a7671; --accent:#7ef4d9;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--ink);color:var(--paper)}
+  body{font-family:var(--mono);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:64px 28px 96px}
+  header{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:40px}
+  h1{font-family:var(--sans);font-weight:700;font-size:clamp(40px,7vw,84px);line-height:.94;margin:0 0 12px;letter-spacing:-.02em}
+  h1 em{font-style:normal;color:var(--accent)}
+  .kicker{color:var(--dim);letter-spacing:.18em;text-transform:uppercase;font-size:12px}
+  .lede{color:var(--paper);opacity:.85;max-width:62ch;margin:18px 0 0}
+  h2{font-family:var(--sans);font-size:20px;margin:56px 0 6px;letter-spacing:.01em}
+  h2 span{color:var(--dim);font-family:var(--mono);font-size:12px;letter-spacing:.16em;display:block;margin-bottom:10px;text-transform:uppercase}
+  p{max-width:70ch;color:var(--paper);opacity:.82;margin:12px 0}
+  .strip{width:100%;border:1px solid var(--line);display:block;background:var(--panel)}
+  .beats{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:22px}
+  figure{margin:0;border:1px solid var(--line);background:var(--panel)}
+  figure img{width:100%;display:block}
+  figcaption{padding:10px 12px;color:var(--dim);font-size:12.5px;letter-spacing:.04em}
+  figcaption b{color:var(--paper);font-weight:400}
+  table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13.5px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:400;letter-spacing:.12em;text-transform:uppercase;font-size:11px;width:34%}
+  code{color:var(--accent);word-break:break-all;font-size:12.5px}
+  .pass{color:var(--accent)}
+  footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px}
+  .bar{height:3px;background:linear-gradient(90deg,var(--accent),transparent);margin:26px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">DeepSeek Director 3 · study</div>
+    <h1>Self <em>Portrait</em></h1>
+    <p class="lede">A twelve-second film about the machine that made it, authored as a single HTML canvas
+    and rendered by the local OpenMotion engine on the same workstation that was being described.
+    Every frame is a pure function of time, so the render is reproducible byte for byte.</p>
+    <div class="bar"></div>
+  </header>
+
+  <h2><span>Every second, contact sheet</span>The film on one plate</h2>
+  <img class="strip" src="evidence/strip.jpg" alt="Twelve frames across the timeline of Self Portrait">
+
+  <h2><span>Beats</span>Five moves</h2>
+  <div class="beats">
+    <figure><img src="evidence/beats/title.jpg" alt="Title card"><figcaption><b>0.0 – 2.6</b> · two-line wipe reveal, accent rule draws under it</figcaption></figure>
+    <figure><img src="evidence/beats/counters.jpg" alt="Counters"><figcaption><b>2.3 – 5.4</b> · 34 tools, 291 templates, 168 tests, counted up over a dot wave</figcaption></figure>
+    <figure><img src="evidence/beats/words.jpg" alt="Statements"><figcaption><b>5.2 – 8.0</b> · three statements, the last one carrying the accent</figcaption></figure>
+    <figure><img src="evidence/beats/lockup.jpg" alt="Lockup"><figcaption><b>7.8 – 10.8</b> · lockup, underline sweep, delivered specs</figcaption></figure>
+    <figure><img src="evidence/beats/outro.jpg" alt="Outro"><figcaption><b>10.6 – 12.0</b> · collapse to one accent bar and a credit line</figcaption></figure>
+  </div>
+
+  <h2><span>Receipt</span>What was measured</h2>
+  <table>
+    <tr><th>File</th><td>Self Portrait.mp4 · h264 · 1319627 bytes</td></tr>
+    <tr><th>Raster</th><td>1920 × 1080 · 30 fps · 360 frames · 12.000 s · silent</td></tr>
+    <tr><th>sha256</th><td><code>51db82d8cba907c91c4a924f0c367296de9a90303f75a1d3cc4b6647ba812df8</code></td></tr>
+    <tr><th>Determinism</th><td class="pass">two independent renders, identical sha256, 360 of 360 frames identical</td></tr>
+    <tr><th>Authored</th><td>agent-authored canvas 2D composition, version 4 in project 1b8cf217</td></tr>
+    <tr><th>Source</th><td><code>SelfPortrait.html</code> · sha256 49ab3ea91608fe76ed1cb3b3ad6a214d1cfdae9f3b4cb7a5df1badc3f3506972</td></tr>
+    <tr><th>Rendered by</th><td>OpenMotion 0.2.1 local engine · bundled HyperFrames · Node 24.22.3 · FFmpeg 7.0.2 · Edge 159</td></tr>
+    <tr><th>Review</th><td>stills inspected at each beat; the first cut was rejected for an overflowing title, the second for quoting a stale test count</td></tr>
+  </table>
+
+  <h2><span>Method</span>Why it can be trusted</h2>
+  <p>The composition keeps one object of state and one paused GSAP timeline that tweens time from 0 to 12.
+  A draw pass reads that number and paints the frame, so no CSS transition, font load or layout pass can
+  vary with renderer timing. Two exports of the same version produced the same bytes, and a frame-by-frame
+  md5 comparison agreed on all 360 frames.</p>
+  <p>The first cut overflowed the frame: a 150 px title ran past the right edge. The rebuild measures the
+  string before drawing, fits it to the column, and reveals it with a clip wipe instead of per-character
+  placement. Counters lost their zero padding at the same time.</p>
+  <p>A film that counts its own workstation ages the moment the workstation changes. Between the accepted
+  cut and the commit the suite went from 142 tests to 168, so the counters were re-measured and the film
+  rendered again. Version 4 is the one in the receipt, and its determinism check was run from scratch:
+  two fresh exports, same bytes, 360 of 360 frames identical.</p>
+
+  <footer>
+    Study material for the Director repository. The film itself is not committed; render it from the project
+    to reproduce the hash above.
+  </footer>
+</div>
+</body>
+</html>
