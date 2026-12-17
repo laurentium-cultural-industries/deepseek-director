@@ -27,7 +27,18 @@ python3 -B footage.py fframes skill
 npm install --prefix .creative/registry --ignore-scripts --save-exact --no-audit --no-fund skills@1.11.0
 npm install --prefix .creative/engines --save-exact --no-audit --no-fund hyperframes@0.10.46 @remotion/cli@4.0.550 @remotion/player@4.0.550 remotion@4.0.550 react@19.3.1 react-dom@19.3.1 gsap@3.15.1 @fontsource-variable/geist@5.3.1
 python3 -B creative_mcp.py prepare
-python3 -B eve_install.py --verstak "$VERSTAK_ROOT" || echo "Eve kit not installed: place eve-kit.zip at .creative/eve/harness.zip if its host is unreachable, then rerun."
+# eve-kit.zip is a deterministic build of verstak@0c11c298 (examples/eve-workshop). Rebuild it when its
+# Vercel host is unreachable; eve_install.py still checks the SHA-256 pin. TZ=UTC matters: the zip mtime is local.
+if [ ! -f .creative/eve/harness.zip ] && ! python3 -B eve_install.py --verstak "$VERSTAK_ROOT"; then
+  KIT_SRC="${EVE_KIT_SRC:-$UP/eve-kit-src}"
+  [ -d "$KIT_SRC" ] || git -C "$VERSTAK_ROOT" worktree add -q "$KIT_SRC" 0c11c298f895a0e9c3ce70e45b03b063c92c773b
+  (cd "$KIT_SRC/examples/eve-workshop" && npm ci --no-audit --no-fund && TZ=UTC npm run build)
+  mkdir -p .creative/eve && cp "$KIT_SRC/examples/eve-workshop/dist/harness/eve-kit.zip" .creative/eve/harness.zip
+fi
+python3 -B eve_install.py --verstak "$VERSTAK_ROOT"
 python3 -B studio.py configure
 PATH="$PWD/.runtime/node_modules/.bin:$PATH" python3 -B director.py doctor --native
 python3 -B creative_mcp.py doctor
+node eve.mjs roundtrip
+node ui/build.mjs   # needs Edge at /opt/microsoft/msedge (npx playwright install msedge)
+node full/prepare.mjs --install && node full/build.mjs && node full/browser.mjs
