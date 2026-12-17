@@ -7,6 +7,7 @@ The fleet's living knowledge base (Karpathy-style: small atomic notes, heavily [
 - [[campaign-state]] — where everything stands right now
 
 ## Knowledge
+- [[frames-integration]] — "Frames" identified as fframes; Director's lane completed on this VM (toolchain, build, proof render)
 - [[mcp-wiring-audit]] — every MCP wiring measured (tools counted live), plus the dead/stale entries it found
 - [[otel-feedback-only]] — dsh's FEEDBACK_ONLY default uploads the whole session prefix on one feedback event; verified in code, Director's default-off posture
 - [[font-aliasing-finding]] — HyperFrames aliases system font stacks to Inter; the fix and the evidence
@@ -21,6 +22,11 @@ The fleet's living knowledge base (Karpathy-style: small atomic notes, heavily [
 - [[cook-01-directions]] — three direction cards synthesised from the feed; the pick
 - [[cook-01-critique]] — honest critique of the built pick against the feed
 - [[cook-02-critique]] — round 2: the four-fix list applied (wire survives inversion, ghosts out, sprawl, 19 larger balls, beats rebalanced); verdict vs cook-01
+
+## Cook-03 (fresh direction — the pendulum left finished)
+- [[cook-03-feed-read]] — what the least-cooked sheets (2, 4, 6, Renau) offer that the pendulum never used
+- [[cook-03-direction]] — GATHERING: matter coheres into one orange drop in a bright cloud, then gravity collects it
+- [[cook-03-critique]] — honest critique: telemetry exact, accent perfect, the cloud too faint; round-2 fix list
 
 ## Logs
 - Crews keep a running note per job here as they work (decisions, gotchas, dead ends).
