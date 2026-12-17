@@ -14,6 +14,23 @@ def auth_mode():
         raise ValueError("DIRECTOR_DSH_AUTH must be environment or account")
     return mode
 
+def telemetry_mode():
+    """dsh-base mounts session-telemetry-otel with mode FEEDBACK_ONLY by default.
+
+    Code check (dsh-session-telemetry-otel + dsh-session-telemetry coordinator): feedback
+    authorizes the complete canonical prefix of the session (every event from seq 0 through
+    the feedback event, cloned unfiltered) to https://dsh-otel-collector.deepseeksvc.com.
+    Director therefore keeps that row disabled unless DIRECTOR_TELEMETRY=1 explicitly opts in.
+    dsh-base: "A non-empty DSH_TELEMETRY_DISABLED opts the process out (the launchers patch the
+    row disabled; config cannot disable a row)". We do both: a patch row (what --dump-config
+    shows) and the env var for tools that inspect it. Inverse: set DIRECTOR_TELEMETRY=1.
+    """
+    return os.getenv("DIRECTOR_TELEMETRY","0").strip()=="1"
+
+TELEMETRY_PATCH = """- id: session-telemetry-otel
+  disabled: true
+"""
+
 def account_patch():
     # dsh owns the sign-in. Only pass its documented store path, never its contents.
     store=Path.home()/".dsh"/".credentials.yaml"
@@ -153,7 +170,8 @@ def config(foundry=None, *, focused=False):
         command: """ + json.dumps(sys.executable) + """
         args: """ + json.dumps(args) + """
         toolLoading: on-demand
-""" + studio.extra_patch() + "\n" + creative_mcp.patch()
+        startupTimeoutMs: 60000
+""" + studio.extra_patch() + "\n" + creative_mcp.patch() + ("" if telemetry_mode() else TELEMETRY_PATCH)
 
 def runtime(home):
     node = MODULES / "node-win-x64/bin/node.exe" if os.name=="nt" else "node"
@@ -163,6 +181,8 @@ def runtime(home):
         raise ValueError("Install the pinned local runtime first. See README.")
     home.mkdir(parents=True,exist_ok=True)
     env = dict(os.environ,DSH_HOME=str(home.resolve()),DSH_AGENTS_HOME=str((home / "agents").resolve()))
+    if telemetry_mode(): env.pop("DSH_TELEMETRY_DISABLED",None)
+    else: env["DSH_TELEMETRY_DISABLED"]="1"
     if os.name=="nt": env["PATH"]=str(node.parent)+os.pathsep+env["PATH"]
     return [str(node),str(cli)],env
 
@@ -190,6 +210,17 @@ def validate(state,foundry):
     session=session.split("\n# ==",1)[0].split("\n- id:",1)[0]
     if ("reasoningEffort" in session) != (rt["supports_effort"] if rt else True):
         raise ValueError("Profile output incomplete")
+    # Telemetry default-off: the patch row must land on the base row as disabled: true.
+    # (dsh-base mounts session-telemetry-otel with FEEDBACK_ONLY; see telemetry_mode().)
+    # A dump that carries the base row must show it disabled unless DIRECTOR_TELEMETRY=1;
+    # the opt-in must not leave a disabled: true override behind. Minimal fixtures without
+    # the row are not evidence either way and are left to the base config.
+    telemetry=out.split("- id: session-telemetry-otel",1)
+    if len(telemetry)>1:
+        telemetry_block=telemetry[1].split("\n- id:",1)[0].split("\n# ==",1)[0]
+        telemetry_disabled=telemetry_block.rstrip().endswith("disabled: true")
+        if telemetry_disabled != (not telemetry_mode()):
+            raise ValueError("Profile output incomplete")
     if not all(token in r.stdout for token in expected): raise ValueError("Profile output incomplete")
     key=rt["key_env"] if rt else "DEEPSEEK_API_KEY"
     return {"dsh":VERSION,"validated":True,"patch":str(patch),"auth":auth_mode(),

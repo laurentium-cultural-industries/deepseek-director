@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE / ".creative" / "mcp"
@@ -22,6 +23,8 @@ PREFIX = ("od://design-systems/", "od://skills/")
 
 
 WORKSTATION = HERE / ".state" / "workstation.json"
+SHARED_MOTION_DATA = Path("/home/hatch/workspace/tools/open-motion-data")
+STUDIO_PORT = 4173
 BROWSERS = ("/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium",
             "/usr/bin/chromium-browser", "/opt/microsoft/msedge/msedge",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -33,8 +36,23 @@ def node():
     return shutil.which("node") or (str(local) if local.is_file() else None)
 
 
+def _playwright_browsers():
+    """Playwright's local Chromium builds, newest revision first, full build before headless shell.
+
+    On a box with no system Chrome/Edge installed (this VM after a replacement ate
+    /opt/microsoft), these are the only real browsers; without them servers() silently
+    omits MOTION_BROWSER_PATH and OpenMotion's browser tools have nothing to drive.
+    """
+    base = Path.home() / ".cache" / "ms-playwright"
+    found = []
+    for pattern in ("chromium-*/chrome-linux*/chrome",
+                    "chromium_headless_shell-*/chrome-headless-shell-linux*/chrome-headless-shell"):
+        found.extend(sorted(base.glob(pattern), reverse=True))
+    return tuple(str(p) for p in found)
+
+
 def browser():
-    for candidate in (os.environ.get("MOTION_BROWSER_PATH"), *BROWSERS):
+    for candidate in (os.environ.get("MOTION_BROWSER_PATH"), *BROWSERS, *_playwright_browsers()):
         if candidate and Path(candidate).is_file():
             return candidate
     return None
@@ -49,10 +67,16 @@ def recorded():
 
 def record():
     """Keep the workstation paths so a later configure without the environment keeps them."""
-    entries = {k: os.environ[k] for k in ("DIRECTOR_OPENDESIGN", "DIRECTOR_OPENMOTION") if os.environ.get(k)}
-    if not entries:
-        return recorded()
-    state = recorded() | entries
+    previous = recorded()
+    entries = {k: os.environ[k] for k in ("DIRECTOR_OPENDESIGN", "DIRECTOR_OPENMOTION", "DIRECTOR_MOTION_DATA_DIR")
+               if os.environ.get(k)}
+    if "DIRECTOR_MOTION_DATA_DIR" not in entries and "DIRECTOR_MOTION_DATA_DIR" not in previous:
+        shared = _shared_motion()
+        if shared:
+            entries["DIRECTOR_MOTION_DATA_DIR"] = str(shared)
+    state = previous | entries
+    if state == previous:
+        return state
     WORKSTATION.parent.mkdir(parents=True, exist_ok=True)
     WORKSTATION.write_text(json.dumps(state, indent=2) + "\n", encoding="utf8")
     return state
@@ -63,8 +87,65 @@ def motion_path():
                 or r"D:\VerstakPrivate\openmotion").resolve()
 
 
+def _shared_motion():
+    """The shared OpenMotion Studio data dir when it has projects or a registered preview."""
+    if SHARED_MOTION_DATA.is_dir() and any((SHARED_MOTION_DATA / n).is_file() for n in ("projects.json", "preview.json")):
+        return SHARED_MOTION_DATA.resolve()
+    return None
+
+
 def motion_data_dir():
-    return Path(os.environ.get("DIRECTOR_MOTION_DATA_DIR", ROOT / "motion")).resolve()
+    """Env wins, then the recorded workstation, then the shared Studio data dir, else the private root."""
+    raw = os.environ.get("DIRECTOR_MOTION_DATA_DIR") or recorded().get("DIRECTOR_MOTION_DATA_DIR")
+    if raw:
+        return Path(raw).expanduser().resolve()
+    return _shared_motion() or (ROOT / "motion").resolve()
+
+
+def studio_status(timeout=1.2):
+    """Read-only OpenMotion Studio daemon probe: preview.json + one GET /api/health on 127.0.0.1."""
+    data_dir = motion_data_dir()
+    result = {"data_dir": str(data_dir) if data_dir.is_dir() else None, "preview": None,
+              "health": {"ok": False, "error": "no-preview-file"}, "state": "no-data-dir"}
+    if not data_dir.is_dir():
+        return result
+    try:
+        preview = json.loads((data_dir / "preview.json").read_text(encoding="utf8"))
+        if not isinstance(preview, dict):
+            raise ValueError("preview.json is not an object")
+    except (OSError, ValueError) as exc:
+        result.update(health={"ok": False, "error": str(exc)[:160]}, state="no-preview-file")
+        return result
+    port, pid, version = preview.get("port"), preview.get("pid"), preview.get("version")
+    if not (isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65526):
+        port = STUDIO_PORT
+    result["preview"] = {"port": port, "pid": pid if isinstance(pid, int) and not isinstance(pid, bool) else None,
+                         "version": version if isinstance(version, str) else None}
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=timeout) as response:
+            payload = json.loads(response.read(65536).decode("utf8"))
+        if not isinstance(payload, dict):
+            raise ValueError("health response is not an object")
+    except Exception as exc:
+        result.update(health={"ok": False, "error": str(exc)[:160]}, state="unreachable")
+        return result
+    remote = payload.get("dataDirectory")
+    matches = isinstance(remote, str) and bool(remote) and Path(remote).expanduser().resolve() == data_dir.resolve()
+    ready = payload.get("ready") is True
+    result["health"] = {k: payload.get(k) for k in ("service", "protocol", "version", "dataDirectory", "ready")} | {"ok": True, "matches_data_dir": matches}
+    # "running" is reserved for the Studio that serves OUR data dir, ready. A live
+    # motion-preview answering for a different data directory is a mismatch, not a pass:
+    # the MCP server and the Studio would otherwise edit different projects.
+    if payload.get("service") != "motion-preview":
+        state = "unreachable"
+    elif not matches:
+        state = "mismatch"
+    elif not ready:
+        state = "not-ready"
+    else:
+        state = "running"
+    result["state"] = state
+    return result
 
 
 def servers():
@@ -379,7 +460,11 @@ def doctor():
         except Exception as exc:
             results[name] = {"ok": False, "error": str(exc) if isinstance(exc, (RuntimeError, TimeoutError)) else type(exc).__name__}
         results[name]["seconds"] = round(time.monotonic() - start, 3)
-    return {"ok": all(item["ok"] for item in results.values()), "servers": results}
+    try:
+        motion_studio = studio_status()
+    except Exception as exc:
+        motion_studio = {"ok": False, "error": str(exc)[:160]}
+    return {"ok": all(item["ok"] for item in results.values()), "servers": results, "motion_studio": motion_studio}
 
 
 

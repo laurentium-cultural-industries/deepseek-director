@@ -5,6 +5,43 @@ from pathlib import Path
 from direction import LANES, PROJECTS
 from library_index import search
 
+FFMPEG_CONTRACT = Path(__file__).resolve().parent / ".creative/ffmpeg/skills/ffmpeg-skill/scripts/_contract.py"
+FFMPEG_CONTRACT_FIELDS = ("id","name","executable","role","description","capabilities","dry_run","supports_dry_run",
+    "supports_json","supports_json_brief","examples","input_schema","outputs","inputs","verification","mutates_input",
+    "produces_artifact","reencodes_video","reencodes_audio","requires_visual_verification","idempotency_hint",
+    "video_required","audio_only","stability","version","unverified_properties","reencode_note")
+_contract_cache = {}
+
+def ffmpeg_contract(query):
+    """Read the installed ffmpeg-skill contract (scripts/_contract.py --json) without running ffmpeg.
+
+    query "list" -> a small index of every public tool; any tool name -> that tool's schema,
+    examples and verification expectations. The full contract is ~0.8 MB of JSON, too large for
+    a prompt, so only these two bounded slices are returned. Read scripts first via
+    studio_read("ffmpeg-skill/SKILL.md") or the skill list.
+    """
+    if not FFMPEG_CONTRACT.is_file(): raise ValueError("ffmpeg-skill is not installed")
+    if query != "list" and query not in _contract_cache.get("names", ()):
+        if not query.replace("-","").replace("_","").isalnum() or len(query)>40: raise ValueError("Invalid tool name")
+    if "data" not in _contract_cache:
+        r=subprocess.run([sys.executable,"-B",str(FFMPEG_CONTRACT),"--json","--static"],capture_output=True,timeout=90)
+        if r.returncode: raise ValueError("ffmpeg-skill contract unavailable")
+        data=json.loads(r.stdout)
+        _contract_cache["data"]=data
+        _contract_cache["names"]={t["name"] for t in data["tools"]}
+    data=_contract_cache["data"]
+    if query=="list":
+        return {"contract_version":data["contract_version"],"skill":data["skill"]["version"],
+                "usage":"Pass a tool name to get its input schema, examples and verification expectations; run the tool through the ffmpeg MCP server or scripts/<executable>.",
+                "requirements":data["requirements"],
+                "tools":[{"name":t["name"],"role":t["role"],"description":t["description"]} for t in data["tools"]]}
+    found=[t for t in data["tools"] if t["name"]==query]
+    if not found: raise ValueError("Unknown ffmpeg-skill tool")
+    t=found[0]
+    return {"contract_version":data["contract_version"],"skill":data["skill"]["version"],
+            "invocation":data["invocation"],"verification_policy":data["verification_policy"],
+            "tool":{k:t[k] for k in FFMPEG_CONTRACT_FIELDS if k in t}}
+
 def spec(name, desc, key, values=None):
     prop = {"type":"string","minLength":1,"maxLength":360}
     if values: prop["enum"] = list(values)
@@ -24,6 +61,7 @@ TOOLS = [spec("foundry_search","Find local Motion Foundry references and compone
          spec("eve_exchange","Find ready component occurrences through Eve Mix.","query"),
          spec("lesson_recall","Retrieve approved lessons. Send lane and search text separated by a space, such as motion typography.","query"),
          spec("workspace_inputs","Inspect read-only workspace inputs (verstak-demo, laurentium-motion, motion-foundry kits/components/films/active projects).","scope",("all","verstak-demo","laurentium-motion","motion-foundry"))]
+TOOLS.append(spec("ffmpeg_contract","Machine-readable ffmpeg-skill contract: 'list' every tool, or pass a tool name (cut, join, probe, render...) for its JSON input schema, examples and verification expectations. Use before any ffmpeg edit; no ffmpeg runs.","query"))
 
 def serve(msg, root):
     if "id" not in msg: return
@@ -63,6 +101,7 @@ def serve(msg, root):
             elif name=="workspace_inputs":
                 import workspace_inputs
                 data=workspace_inputs.for_scope(x)
+            elif name=="ffmpeg_contract": data=ffmpeg_contract(x)
             else: data={"inventory_date":"2026-12-15",**PROJECTS[x]}
             result={"content":[{"type":"text","text":json.dumps(data,ensure_ascii=False)}]}
         except (StopIteration,KeyError,ValueError,OSError,TypeError,subprocess.SubprocessError):

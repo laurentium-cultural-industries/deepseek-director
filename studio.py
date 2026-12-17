@@ -21,7 +21,7 @@ def sources():
         settings["eve-mix"]={"command":node(),"args":[str(HERE/"eve.mjs"),"mix-mcp"]}
     ffmpeg_server=CREATIVE/"ffmpeg/skills/ffmpeg-skill/mcp/server.py"
     if ffmpeg_server.is_file():
-        settings["ffmpeg"]={"command":"python3","args":[str(ffmpeg_server)],
+        settings["ffmpeg"]={"command":sys.executable,"args":[str(ffmpeg_server)],
                             "env":{"FFMPEG_SKILL_MCP_FULL":"1"}}
     return settings
 
@@ -29,8 +29,9 @@ def extra_patch(include_director=False):
     rows=[]
     for key,item in sources().items():
         if not include_director and key=="lci-director": continue
+        extra={"toolCallTimeoutMs":1800000} if key=="ffmpeg" else {}
         rows.append({"id":"mcp-"+key,"name":"@deepseek-ai/dsh-mcp-client","config":{
-            "serverName":key,"transport":"stdio",**item,"toolLoading":"on-demand","startupTimeoutMs":60000}})
+            "serverName":key,"transport":"stdio",**item,"toolLoading":"on-demand","startupTimeoutMs":60000,**extra}})
     endpoint=os.getenv("DIRECTOR_EVE_MCP_URL")
     if endpoint:
         need(re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}/eve/v1/mcp",endpoint) and
@@ -69,6 +70,8 @@ def health():
          "registry_installed":(CREATIVE/"registry/node_modules/skills/package.json").exists(),
          "configured":sorted(set(sources()) | set(creative_mcp.servers())),"engines":engines.doctor(),
          "inputs":workspace_inputs.summary()}
+    try:res["motion_studio"]=creative_mcp.studio_status()
+    except Exception as exc:res["motion_studio"]={"state":"error","error":str(exc)[:160]}
     if (HARNESS/"web/catalog.json").exists():res["eve"]=remote("doctor","")
     return res
 
@@ -84,7 +87,7 @@ def configure():
         extra=creative_mcp.servers()
         if isinstance(extra,dict):
             for k,v in extra.items():
-                if isinstance(v,dict) and "command" in v: rows[k]={x:v[x] for x in ("command","args","env","cwd") if x in v}
+                if isinstance(v,dict) and "command" in v: rows[k]={x:v[x] for x in ("command","args","env","cwd","toolCallTimeoutMs","startupTimeoutMs") if x in v}
     outputs={"director.mcp.json":json.dumps({"mcpServers":rows},indent=2),
              "director-native.patch.yml":native.config(foundry()),
              "director-mdl.patch.yml":extra_patch(True)}

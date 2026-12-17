@@ -11,6 +11,9 @@ def check(name,call):
     call("notifications/initialized",{})
     tools=call("tools/list",{})["tools"]
     names={t["name"] for t in tools}
+    if name=="ffmpeg":
+        need(len(names)>=41 and {"cut","join","render","probe"}.issubset(names),"Missing ffmpeg tools")
+        return {"ok":True,"server":hello["serverInfo"]["name"],"tools":len(names),"reads":[]}
     tests={"lci-director":[("studio_read",{"address":"remotion-markup/compositions.md"}),
                            ("studio_search",{"query":"reverse-any-video"})],
            "eve-harness":[("eve_catalog",{})],
@@ -33,7 +36,7 @@ def main():
             for k,v in extra.items():
                 if isinstance(v,dict) and "command" in v: config[k]=v
     servers={}
-    for name in ("opendesign","openmotion","lci-director","eve-harness","eve-mix"):
+    for name in ("opendesign","openmotion","lci-director","eve-harness","eve-mix","ffmpeg"):
         try:
             need(name in config,"Not installed")
             item=probe(name,{"env":{},"cwd":str(Path(__file__).resolve().parent)} | config[name],check=check)

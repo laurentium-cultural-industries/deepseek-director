@@ -178,16 +178,27 @@ def motion_foundry_workspace(explicit=None):
 
 def _existing_inputs():
     from direction import foundry
+    try:
+        import creative_mcp
+        rec = creative_mcp.recorded()
+        od = os.environ.get("DIRECTOR_OPENDESIGN") or rec.get("DIRECTOR_OPENDESIGN") or r"D:\SkillRepos\nexu-io_open-design"
+        om = os.environ.get("DIRECTOR_OPENMOTION") or rec.get("DIRECTOR_OPENMOTION") or r"D:\VerstakPrivate\openmotion"
+        motion = Path(creative_mcp.motion_data_dir())
+    except Exception:
+        od, om, motion = (os.environ.get("DIRECTOR_OPENDESIGN", r"D:\SkillRepos\nexu-io_open-design"),
+                          os.environ.get("DIRECTOR_OPENMOTION", r"D:\VerstakPrivate\openmotion"), None)
     verstak = Path(os.environ.get("VERSTAK_ROOT", r"D:\verstak"))
-    opendesign = Path(os.environ.get("DIRECTOR_OPENDESIGN", r"D:\SkillRepos\nexu-io_open-design"))
-    openmotion = Path(os.environ.get("DIRECTOR_OPENMOTION", r"D:\VerstakPrivate\openmotion"))
+    opendesign, openmotion = Path(od).expanduser(), Path(om).expanduser()
     f = foundry()
-    return {
+    existing = {
         "verstak": {"env": "VERSTAK_ROOT", "path": str(verstak), "available": verstak.is_dir()},
         "foundry": {"env": "LCI_FOUNDRY", "path": str(f) if f else None, "available": bool(f)},
         "opendesign": {"env": "DIRECTOR_OPENDESIGN", "path": str(opendesign), "available": opendesign.is_dir()},
         "openmotion": {"env": "DIRECTOR_OPENMOTION", "path": str(openmotion), "available": openmotion.is_dir()},
     }
+    if motion is not None:
+        existing["motion_data_dir"] = {"env": "DIRECTOR_MOTION_DATA_DIR", "path": str(motion), "available": motion.is_dir()}
+    return existing
 
 
 def summary():

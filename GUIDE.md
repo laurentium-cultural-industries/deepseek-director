@@ -160,19 +160,21 @@ python -B engines.py render remotion --source .creative/ui/entry.tsx --compositi
 
 See [engines](ENGINES.md), [FFrames and media checks](FOOTAGE.md) and [UI integration](ui/README.md) for custom sources, dependencies and exact interfaces.
 
-## The plugin and five MCP servers
+## The plugin and its MCP servers
 
 The desktop's generated **`.state\director-plugin`** contains the manifest, a machine-local `.mcp.json` and three skills. Load that folder in a compatible plugin host. For an MCP-only host merge the `mcpServers` entries from `.state\director.mcp.json` by name. Prefer native Director's generated profile when using dsh. Register each server once. Running `python -B studio.py configure` regenerates local paths, without editing global client settings. Re-run `python -B connections.py` after an installation change.
 
 | Server | First useful operation | Scope |
 |---|---|---|
-| `lci-director` | `studio_search`, then `studio_read` on one address | 12 tools for art direction, project routes, Foundry, skills, Eve and lessons |
+| `lci-director` | `studio_search`, then `studio_read` on one address | 14 tools for art direction, project routes, Foundry, skills, Eve, lessons and the ffmpeg-skill contract |
 | `opendesign` | `search_catalog` then `read_catalog` | Read-only snapshot, 152 systems, 169 skills, 115 templates |
 | `openmotion` | Read `openmotion://workflow/production/start` | Repository MCP, 34 tools and 81 resources (measured 2026-12-16; see MCP.md). Reuse its index of 291 templates and 104 skills. Check revision before editing |
 | `eve-harness` | `eve_catalog` | Nine exposed tools in read-only mode with a separate store |
 | `eve-mix` | `eve_search` | Nine tools in the installed Mix build. The schema for project exchange differs from Harness |
+| `ffmpeg` | `probe` before any edit; `ffmpeg_contract` on `lci-director` for schemas | The installed ffmpeg-skill server with the full 41-tool set (`FFMPEG_SKILL_MCP_FULL=1`). The machine-readable contract (`scripts/_contract.py --json`) is surfaced as bounded slices through `lci-director`'s `ffmpeg_contract` tool |
+| `context7` | `resolve-library-id`, then `query-docs` | Two hosted tools for current library documentation. Wired at home level in `~/.dsh/cordis.patch.yml` (keyless), so every dsh profile carries it; queries leave the machine |
 
-The three plugin procedures are `director-studio` for general production, `film-reverse` for reference work and `eve-composition` for reusable interfaces and timelines. Only the public search operation needs to send a skills query off-machine. Use a generic keyword. Other upstream programs can still make network calls when run. See [connection details](MCP.md).
+The three plugin procedures are `director-studio` for general production, `film-reverse` for reference work and `eve-composition` for reusable interfaces and timelines. Only the public search operation needs to send a skills query off-machine, and Context7's documentation queries leave the machine by design. Use a generic keyword. Other upstream programs can still make network calls when run. See [connection details](MCP.md).
 
 ## Find skills and components
 
