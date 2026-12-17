@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import tempfile
+import subprocess
 import threading
 import time
 from urllib.parse import quote
@@ -55,13 +56,39 @@ def github(url):
         return json.load(response)
 
 
+def git_tree(repo, rev):
+    """Same shape as the GitHub trees API, read from a shallow Git fetch. Used when the API is unreachable."""
+    with tempfile.TemporaryDirectory() as tmp:
+        run = lambda *a: subprocess.run(["git", "-C", tmp, *a], check=True, capture_output=True, text=True).stdout
+        run("init", "-q")
+        run("fetch", "-q", "--depth", "1", f"https://github.com/{repo}", rev)
+        require(run("rev-parse", "FETCH_HEAD^{commit}").strip() == rev, "Unexpected fetched commit")
+        tree_sha = run("rev-parse", "FETCH_HEAD^{tree}").strip()
+        items = []
+        for line in run("ls-tree", "-r", "-t", "-l", "-z", "FETCH_HEAD").split("\0"):
+            if not line:
+                continue
+            meta, path = line.split("\t", 1)
+            mode, kind, sha, size = meta.split()
+            items.append({"path": path, "mode": mode, "type": kind, "sha": sha,
+                          **({"size": int(size)} if kind == "blob" else {})})
+    return {"sha": rev, "tree_sha": tree_sha, "truncated": False, "tree": items}
+
+
+def tree(repo, rev):
+    """Recursive tree for repo@rev: the GitHub API first, then Git itself if the API refuses."""
+    try:
+        return github(f"https://api.github.com/repos/{repo}/git/trees/{rev}?recursive=1")
+    except OSError:
+        return git_tree(repo, rev)
+
+
 def plan(source):
     repo, rev = source["repo"], source["commit"]
-    url = f"https://api.github.com/repos/{repo}/git/trees/{rev}?recursive=1"
-    tree = github(url)
-    require(not tree["truncated"] and tree["sha"] == rev, "Incomplete or unexpected Git tree")
+    listing = tree(repo, rev)
+    require(not listing["truncated"] and listing["sha"] == rev, "Incomplete or unexpected Git tree")
     paths = {}
-    for obj in tree["tree"]:
+    for obj in listing["tree"]:
         raw = obj["path"]
         if obj["type"] == "tree":
             continue

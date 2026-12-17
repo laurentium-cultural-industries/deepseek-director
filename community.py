@@ -2,7 +2,7 @@
 import argparse, json, tempfile, concurrent.futures as cf
 from urllib.parse import quote
 from pathlib import Path
-from packs import require, manifest, download, safe, github, BASE
+from packs import require, manifest, download, safe, tree, BASE
 TARGET=BASE/".creative"/"community"
 LOCK=BASE/"community.lock.json"
 def index(lock):
@@ -24,10 +24,10 @@ def fetch(stage,lock):
     tasks={}
     for s in lock["sources"]:
         repo,rev=s["repo"],s["commit"]
-        tree=github(f"https://api.github.com/repos/{repo}/git/trees/{rev}?recursive=1")
-        require(tree["sha"]==rev and not tree["truncated"],"Unexpected tree")
+        listing=tree(repo,rev)
+        require(listing["sha"]==rev and not listing["truncated"],"Unexpected tree")
         roots=tuple(g+"/"+n+"/" for g,names in s["groups"].items() for n in names)
-        for x in tree["tree"]:
+        for x in listing["tree"]:
             p=x["path"]
             if x["type"]=="tree" or not (p.startswith(roots) or p in ("LICENSE","NOTICE")): continue
             require(x["mode"] in ("100644","100755"),"Unsupported object")
