@@ -20,6 +20,7 @@ The fleet's living knowledge base (Karpathy-style: small atomic notes, heavily [
 - [[cook-01-feed-read]] — per-sheet motion/type/colour analysis + the cross-feed grammar
 - [[cook-01-directions]] — three direction cards synthesised from the feed; the pick
 - [[cook-01-critique]] — honest critique of the built pick against the feed
+- [[cook-02-critique]] — round 2: the four-fix list applied (wire survives inversion, ghosts out, sprawl, 19 larger balls, beats rebalanced); verdict vs cook-01
 
 ## Logs
 - Crews keep a running note per job here as they work (decisions, gotchas, dead ends).
