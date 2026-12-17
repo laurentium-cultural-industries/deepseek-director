@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "director": {
+      "command": "python3",
+      "args": ["-B", "agent.py", "serve"],
+      "env": {
+        "DIRECTOR_STATE": ".state",
+        "DIRECTOR_AGENT_ROOT": ".runtime/work"
+      }
+    }
+  }
+}
