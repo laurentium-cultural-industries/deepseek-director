@@ -1,0 +1,13 @@
+[package]
+name = "screening-cutter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+[[bin]]
+name = "screening-cutter"
+path = "main.rs"
+[dependencies]
+fframes = { version = "=1.4.4", features = ["cli", "compile-time-svgtree", "h264", "libav-agree-gpl"] }
+[profile.dev]
+debug = 0
+incremental = false

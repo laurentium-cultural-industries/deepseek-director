@@ -15,3 +15,6 @@ target/
 *.sqlite*
 
 studies/folio/outputs/
+
+# Screening room web copies, rendered through FFrames (studies/screening)
+!studies/loom/films/*.mp4
