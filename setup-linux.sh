@@ -3,6 +3,8 @@
 # Mirrors INSTALL.md and PR #3. Sources live beside this checkout in ../upstream unless overridden.
 set -euo pipefail
 cd "$(dirname "$0")"
+# INSTALL.md and OpenDesign want Node 24; prefer it when installed.
+if [ -x /opt/node24/bin/node ]; then export PATH="/opt/node24/bin:$PATH"; fi
 UP="${DIRECTOR_UPSTREAM:-$(cd .. && pwd)/upstream}"
 export DIRECTOR_OPENDESIGN="${DIRECTOR_OPENDESIGN:-$UP/open-design}"
 export DIRECTOR_OPENMOTION="${DIRECTOR_OPENMOTION:-$UP/openmotion-local}"
@@ -42,3 +44,21 @@ python3 -B creative_mcp.py doctor
 node eve.mjs roundtrip
 node ui/build.mjs   # needs Edge at /opt/microsoft/msedge (npx playwright install msedge)
 node full/prepare.mjs --install && node full/build.mjs && node full/browser.mjs
+
+# INSTALL.md checks the Windows script also runs.
+python3 -B packs.py --check
+python3 -B community.py
+python3 -B connections.py
+python3 -B -m unittest discover -q
+node test-web.cjs
+
+# pstack, the supervisor's engineering skills (INSTALL.md "Agent skills plugin"), pinned.
+if [ ! -f .state/plugins/pstack/PIN.txt ]; then
+  T="$(mktemp -d)"
+  git clone -q --filter=blob:none --no-checkout --depth 1 https://github.com/cursor/plugins.git "$T/p"
+  git -C "$T/p" fetch -q --depth 1 origin c49a83a23da9d0c91acaa9be218beeee1708e908
+  git -C "$T/p" sparse-checkout set pstack
+  git -C "$T/p" checkout -q c49a83a23da9d0c91acaa9be218beeee1708e908
+  mkdir -p .state/plugins/pstack && cp -a "$T/p/pstack/." .state/plugins/pstack/
+  echo c49a83a23da9d0c91acaa9be218beeee1708e908 > .state/plugins/pstack/PIN.txt
+fi

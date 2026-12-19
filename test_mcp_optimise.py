@@ -60,6 +60,10 @@ class TmpMixin:
 
 class MotionDataDir(TmpMixin, unittest.TestCase):
     def setUp(self):
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("DIRECTOR_MOTION_DATA_DIR", None)
         self.root = self.tmp()
         self.shared = self.root / "shared"
         self.shared.mkdir()

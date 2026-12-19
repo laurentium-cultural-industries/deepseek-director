@@ -162,6 +162,10 @@ def fframes(args):
         env.update(FFMPEG_DIR=str(sdk), LIBCLANG_PATH=str(clang),
                    CARGO_HOME=str(cache / "cargo"), CARGO_TARGET_DIR=str(cache / "target"))
         env["PATH"] = os.pathsep.join([str(sdk / "bin"), env["LIBCLANG_PATH"], env["PATH"]])
+    elif os.name != "nt":
+        # The prebuilt FFmpeg that ffmpeg-sys-fframes downloads links against x264 ABI 163 and
+        # fails against a newer system libx264 (or falls back to mpeg4). Build it from source.
+        env.setdefault("FFMPEG_FORCE_BUILD", "1")
     command = ["cargo", "run", "-j", "4"]
     if (project / "Cargo.lock").exists():
         command.append("--locked")
